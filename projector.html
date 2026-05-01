@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="ta">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cue - Seamless control</title>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Tamil:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="projector-style.css">
+</head>
+<body>
+    <div class="background-display">
+        <div class="particles" id="particles"></div>
+        <div class="gradient-overlay"></div>
+    </div>
+    
+    <div id="presentationArea" class="presentation-area">
+        <div id="slideText" class="slide-text"></div>
+    </div>
+
+    <div id="defaultOverlay" class="default-overlay">
+        <div class="church-title-group">
+            <h4 class="church-subtext1">தென்னிந்திய திருச்சபை</h4>
+            <h3 class="church-subtext2">திருநெல்வேலி திருமண்டலம்</h3>
+            <div class="divider-ornament">
+                <span>&#10022;</span>
+            </div>
+            <h1 class="church-main-title">தூய யோவான் ஆலயம்</h1>
+            <div class="church-location-box">சாந்தபுரம்</div>
+        </div>
+    </div>
+
+    <!-- Firebase SDK (Compat Version for no-server local running) -->
+    <script src="https://www.gstatic.com/firebasejs/12.12.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/12.12.1/firebase-database-compat.js"></script>
+    
+    <script src="projector.js"></script>
+</body>
+</html>
