@@ -1,91 +1,243 @@
 <!DOCTYPE html>
 <html lang="ta">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Cue - Seamless control</title>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Tamil:wght@400;700&display=swap" rel="stylesheet">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Mukta+Malar:wght@400;500;600;700;800&display=swap"
+        rel="stylesheet">
     <link rel="stylesheet" href="style.css">
 </head>
+
 <body>
     <div class="app-container">
-        <header class="app-header">
-            <div class="logo">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path><line x1="4" y1="22" x2="4" y2="15"></line></svg>
-                <div class="logo-text">
-                    <h1>Cue</h1>
-                    <span class="tagline">Seamless control</span>
+
+        <!-- ═══════════════ LEFT SIDEBAR ═══════════════ -->
+        <aside class="sidebar">
+            <div class="search-container">
+                <div class="search-box">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="11" cy="11" r="8"></circle>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                    </svg>
+                    <input type="text" id="searchInput" placeholder="Search pages...">
                 </div>
-            </div>
-            
-            <div class="header-actions">
-                <button id="openProjectorBtn" class="primary-btn">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>
-                    Open Projector Window
+                <button id="addManualTextBtn" class="icon-action-btn" title="Add New Text Manually">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2.5">
+                        <line x1="12" y1="5" x2="12" y2="19"></line>
+                        <line x1="5" y1="12" x2="19" y2="12"></line>
+                    </svg>
                 </button>
             </div>
-        </header>
+            <div class="sidebar-actions">
+                <button id="searchOnlineBtn" class="online-search-btn">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="11" cy="11" r="8"></circle>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                    </svg>
+                    Search Online Lyrics
+                </button>
+            </div>
+            <div class="page-list-container">
+                <ul id="pageList" class="page-list">
+                    <!-- Pages populated by JS -->
+                </ul>
+            </div>
+        </aside>
 
-        <main class="app-content">
-            <aside class="sidebar">
-                <div class="sidebar-actions">
-                    <button id="addCustomTextBtn" class="primary-btn full-width">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                        Add Custom Text
-                    </button>
-                </div>
-                <div class="search-box">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-                    <input type="text" id="searchInput" placeholder="Search pages or content...">
-                </div>
-                <div class="page-list-container">
-                    <ul id="pageList" class="page-list">
-                        <!-- Pages will be populated here -->
-                    </ul>
-                </div>
-            </aside>
-
-            <section class="main-panel">
-                <div class="presentation-controls">
-                    <div class="slide-content-header">
-                        <h2 id="currentPageTitle">Select a page to start</h2>
-                        <div class="control-actions">
-                            <div class="font-controls">
-                                <button id="decreaseFontBtn" class="secondary-btn" title="Decrease Font Size">- A</button>
-                                <span id="currentFontSizeDisplay">5.0vw</span>
-                                <button id="increaseFontBtn" class="secondary-btn" title="Increase Font Size">A +</button>
+        <!-- ═══════════════ MAIN CONTENT ═══════════════ -->
+        <section class="main-content">
+            
+            <!-- Top Section: Preview Panels & Controls -->
+            <div class="top-section">
+                <!-- Dual Preview Panels -->
+                <div class="dual-preview-section">
+                    <!-- Preview Panel -->
+                    <div class="preview-panel-wrap">
+                        <div class="preview-box preview-box--staged">
+                            <div id="stagedPreviewContent" class="preview-content">
+                                <em>Preview panel</em>
                             </div>
-                            <button id="clearProjectorBtn" class="danger-btn">
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-                                Clear Screen
-                            </button>
                         </div>
+                        <button id="goLiveBtn" class="panel-action-btn panel-action-btn--live">
+                            Go Live
+                        </button>
+                    </div>
+
+                    <!-- On Screen Panel -->
+                    <div class="preview-panel-wrap">
+                        <div class="preview-box preview-box--live">
+                            <div id="livePreviewContent" class="preview-content">
+                                <em>On Screen</em>
+                            </div>
+                        </div>
+                        <button id="clearProjectorBtn2" class="panel-action-btn panel-action-btn--clear">
+                            Clear Screen
+                        </button>
                     </div>
                 </div>
-                
+
+                <!-- Controls Row: Font | Slide Nav -->
+                <div class="controls-row">
+                    <div class="control-chip" title="Font Size">
+                        <button id="decreaseFontBtn" class="chip-btn">−</button>
+                        <span id="currentFontSizeDisplay" class="chip-value">5vw</span>
+                        <button id="increaseFontBtn" class="chip-btn">+</button>
+                    </div>
+
+                    <div class="control-chip" title="Slide Navigation">
+                        <button id="prevSlideBtn" class="chip-btn">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                                <polyline points="15 18 9 12 15 6"></polyline>
+                            </svg>
+                        </button>
+                        <button id="nextSlideBtn" class="chip-btn">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                                <polyline points="9 18 15 12 9 6"></polyline>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bottom Section: Presentation Slide List -->
+            <div class="presentation-section">
+                <div class="presentation-header">
+                    <h2 id="currentPageTitle">Select a page to start</h2>
+                    <div class="page-actions hidden" id="pageActions">
+                        <button id="editPageBtn" class="icon-btn" title="Edit Page" style="padding:4px; opacity:0.8;">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                        </button>
+                        <button id="deletePageBtn" class="icon-btn" title="Delete Page" style="padding:4px; opacity:0.8; color:var(--danger);">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                        </button>
+                    </div>
+                </div>
                 <div id="slideList" class="slide-list">
                     <div class="empty-state">
-                        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
+                        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1">
+                            <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+                            <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                            <polyline points="21 15 16 10 5 21"></polyline>
+                        </svg>
                         <p>Select a page from the sidebar to view its content.</p>
                     </div>
                 </div>
-                
-                <div class="live-preview-panel">
-                    <h3>Live Preview</h3>
-                    <div class="preview-box">
-                        <div id="livePreviewContent" class="preview-content">
-                            <em>Projector is empty</em>
-                        </div>
-                    </div>
-                </div>
-            </section>
-        </main>
+            </div>
+
+        </section>
     </div>
 
-    <!-- Notification Toast -->
+    <!-- ═══════════════ BOTTOM NAVBAR ═══════════════ -->
+    <nav class="bottom-navbar">
+
+        <!-- ── Settings Tabs ── -->
+        <div class="nav-tabs-group">
+
+            <!-- Text Animation Tab -->
+            <div class="nav-tab-wrap">
+                <div id="popupTextAnimation" class="nav-popup hidden">
+                    <button class="nav-popup-item active" data-setting="textAnimation" data-value="fade">Fade</button>
+                    <button class="nav-popup-item" data-setting="textAnimation" data-value="slide-up">Slide Up</button>
+                    <button class="nav-popup-item" data-setting="textAnimation" data-value="zoom-in">Zoom Up</button>
+                </div>
+                <button class="nav-tab" id="tabTextAnimation" data-popup="popupTextAnimation">Text Animation</button>
+            </div>
+
+            <!-- Background Motion Tab -->
+            <div class="nav-tab-wrap">
+                <div id="popupBgMotion" class="nav-popup hidden">
+                    <button class="nav-popup-item active" data-setting="motionType" data-value="float-up">Float Up</button>
+                    <button class="nav-popup-item" data-setting="motionType" data-value="float-down">Float Down</button>
+                    <button class="nav-popup-item" data-setting="motionType" data-value="snow">Snow</button>
+                    <button class="nav-popup-item" data-setting="motionType" data-value="bubbles">Bubbles</button>
+                    <button class="nav-popup-item" data-setting="motionType" data-value="none">None</button>
+                </div>
+                <button class="nav-tab" id="tabBgMotion" data-popup="popupBgMotion">Background Motion</button>
+            </div>
+            
+            <!-- Background Color Tab -->
+            <div class="nav-tab-wrap">
+                <div id="popupBgColor" class="nav-popup nav-popup--form hidden">
+                    <div class="nav-popup-field">
+                        <label>Gradient Start</label>
+                        <input type="color" id="bgGradientStart" value="#1b2735" style="width:100%;height:32px;padding:0;cursor:pointer;">
+                    </div>
+                    <div class="nav-popup-field">
+                        <label>Gradient End</label>
+                        <input type="color" id="bgGradientEnd" value="#090a0f" style="width:100%;height:32px;padding:0;cursor:pointer;">
+                    </div>
+                </div>
+                <button class="nav-tab" id="tabBgColor" data-popup="popupBgColor">Background Color</button>
+            </div>
+
+            <!-- Text Color Tab -->
+            <div class="nav-tab-wrap">
+                <div id="popupTextColor" class="nav-popup nav-popup--form hidden">
+                    <div class="nav-popup-field">
+                        <label>Color</label>
+                        <input type="color" id="textColor" value="#ffffff" style="width:100%;height:32px;padding:0;cursor:pointer;">
+                    </div>
+                </div>
+                <button class="nav-tab" id="tabTextColor" data-popup="popupTextColor">Text Color</button>
+            </div>
+
+            <!-- Default Screen Text Tab -->
+            <div class="nav-tab-wrap">
+                <div id="popupDefaultText" class="nav-popup nav-popup--form hidden">
+                    <div class="nav-popup-field">
+                        <label>Subtext 1</label>
+                        <input type="text" id="defSub1" class="settings-input" value="தென்னிந்திய திருச்சபை">
+                    </div>
+                    <div class="nav-popup-field">
+                        <label>Subtext 2</label>
+                        <input type="text" id="defSub2" class="settings-input" value="திருநெல்வேலி திருமண்டலம்">
+                    </div>
+                    <div class="nav-popup-field">
+                        <label>Main Title</label>
+                        <input type="text" id="defMain" class="settings-input" value="தூய யோவான் ஆலயம்">
+                    </div>
+                    <div class="nav-popup-field">
+                        <label>Location</label>
+                        <input type="text" id="defLoc" class="settings-input" value="சாந்தபுரம்">
+                    </div>
+                </div>
+                <button class="nav-tab" id="tabDefaultText" data-popup="popupDefaultText">Default Screen Text</button>
+            </div>
+            
+            <!-- Hidden inputs and selects for gatherSettings() to still work properly -->
+            <div style="display:none">
+                <select id="textAnimation"><option value="fade">Fade</option><option value="slide-up">Slide Up</option><option value="zoom-in">Zoom In</option></select>
+                <select id="motionType"><option value="float-up">Float Up</option><option value="float-down">Float Down</option><option value="snow">Snow</option><option value="bubbles">Bubbles</option><option value="none">None</option></select>
+                <button id="saveSettingsBtn">Save</button>
+            </div>
+
+        </div>
+
+        <!-- ── Right side: logo + Open Projector ── -->
+        <div class="nav-right">
+            <button id="openProjectorBtn" class="primary-btn">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="2" y="3" width="20" height="14" rx="2"></rect>
+                    <line x1="8" y1="21" x2="16" y2="21"></line>
+                    <line x1="12" y1="17" x2="12" y2="21"></line>
+                </svg>
+                Open Projector
+            </button>
+            <div class="nav-logo">
+                <img src="Assert/Light.png" alt="Cue Logo" height="20">
+            </div>
+        </div>
+
+    </nav>
+
+    <!-- Toast -->
     <div id="toast" class="toast hidden"></div>
 
-    <!-- Add Custom Text Modal -->
+    <!-- ── Add Custom Text Modal ── -->
     <div id="addTextModal" class="modal hidden">
         <div class="modal-content">
             <div class="modal-header">
@@ -109,10 +261,31 @@
         </div>
     </div>
 
-    <!-- Firebase SDK (Compat Version for no-server local running) -->
+    <!-- ── Search Online Modal ── -->
+    <div id="searchOnlineModal" class="modal hidden">
+        <div class="modal-content" style="width:500px;max-height:80vh;overflow-y:auto;">
+            <div class="modal-header">
+                <h3>Search Online Lyrics</h3>
+                <button id="closeSearchOnlineBtn" class="icon-btn">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group" style="flex-direction:row;gap:8px;">
+                    <input type="text" id="onlineSearchInput" placeholder="Enter song name in Tamil or English..."
+                        style="flex:1;">
+                    <button id="doOnlineSearchBtn" class="primary-btn">Search</button>
+                </div>
+                <div id="onlineSearchResults"
+                    style="margin-top:16px;border:1px solid var(--border);border-radius:8px;min-height:100px;max-height:300px;overflow-y:auto;padding:8px;">
+                    <div style="text-align:center;color:var(--text-muted);padding:20px;">Results will appear here</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase SDK -->
     <script src="https://www.gstatic.com/firebasejs/12.12.1/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/12.12.1/firebase-database-compat.js"></script>
-    
     <script src="script.js"></script>
 </body>
+
 </html>

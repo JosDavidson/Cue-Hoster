@@ -9,7 +9,7 @@
 }
 
 body {
-    font-family: 'Noto Sans Tamil', sans-serif;
+    font-family: 'Mukta Malar', sans-serif;
     background-color: var(--bg-dark);
     color: white;
     height: 100vh;
@@ -36,7 +36,7 @@ body {
     left: 0;
     width: 100%;
     height: 100%;
-    background: linear-gradient(to bottom, rgba(0,0,0,0) 0%, rgba(0,0,0,0.8) 100%);
+    background: linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.8) 100%);
     z-index: 0;
 }
 
@@ -46,7 +46,8 @@ body {
     left: 0;
     width: 100%;
     height: 100%;
-    opacity: 0.3;
+    opacity: 1;
+    pointer-events: none;
 }
 
 /* Presentation Area */
@@ -65,18 +66,45 @@ body {
     font-size: 5vw;
     font-weight: 700;
     line-height: 1.5;
-    text-align: center;
-    text-shadow: 0 4px 16px rgba(0,0,0,0.8), 0 2px 4px rgba(0,0,0,0.6);
+    text-align: justify;
+    text-shadow: 0 4px 16px rgba(0, 0, 0, 0.8), 0 2px 4px rgba(0, 0, 0, 0.6);
     opacity: 0;
-    transform: translateY(20px);
+    transform: none;
     transition: opacity 0.5s ease-out, transform 0.5s ease-out;
     white-space: pre-wrap;
     word-break: break-word;
 }
 
+/* Fallback if no animation class is assigned */
 .slide-text.show {
     opacity: 1;
+}
+
+/* Animations */
+.slide-text.fade {
     transform: translateY(0);
+}
+
+.slide-text.fade.show {
+    opacity: 1;
+}
+
+.slide-text.slide-up {
+    transform: translateY(40px);
+}
+
+.slide-text.slide-up.show {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.slide-text.zoom-in {
+    transform: scale(0.8);
+}
+
+.slide-text.zoom-in.show {
+    opacity: 1;
+    transform: scale(1);
 }
 
 .default-text {
@@ -99,7 +127,7 @@ body {
     font-size: 5vw;
     font-weight: 700;
     color: rgba(255, 255, 255, 0.95);
-    text-shadow: 0 4px 16px rgba(0,0,0,0.8), 0 2px 4px rgba(0,0,0,0.6);
+    text-shadow: 0 4px 16px rgba(0, 0, 0, 0.8), 0 2px 4px rgba(0, 0, 0, 0.6);
     margin-bottom: 20px;
     letter-spacing: 0.05em;
 }
@@ -114,7 +142,10 @@ body {
 
 .default-overlay {
     position: absolute;
-    top: 0; left: 0; width: 100%; height: 100%;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -148,15 +179,15 @@ body {
 .church-subtext2 {
     font-size: 2.5vw;
     font-weight: 700;
-    color: #fbbf24;
+    color: #ffffff;
     margin-bottom: 1vw;
-    text-shadow: 0 2px 8px rgba(0,0,0,0.6);
+    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
 }
 
 .divider-ornament {
     width: 80%;
     height: 1px;
-    background: linear-gradient(to right, transparent, rgba(251, 191, 36, 0.5), transparent);
+    background: linear-gradient(to right, transparent, rgba(255, 254, 251, 0.5), transparent);
     margin: 1.5vw 0;
     position: relative;
     display: flex;
@@ -166,20 +197,20 @@ body {
 
 .divider-ornament span {
     background-color: transparent;
-    color: #fbbf24;
+    color: #ffffff;
     font-size: 1.5vw;
     position: absolute;
-    text-shadow: 0 0 10px rgba(0,0,0,0.8);
+    text-shadow: 0 0 10px rgba(0, 0, 0, 0.8);
 }
 
 .church-main-title {
     font-size: 6vw;
     font-weight: 800;
-    background: linear-gradient(to right, #60a5fa, #3b82f6, #2563eb);
+    background: linear-gradient(to right, #dee9f5, #e8eef8, #fdfeff);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
-    text-shadow: 0 4px 12px rgba(0,0,0,0.5);
+    text-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
     margin: 1vw 0;
     letter-spacing: 2px;
 }
@@ -192,6 +223,6 @@ body {
     border-radius: 50px;
     font-size: 1.5vw;
     font-weight: 700;
-    box-shadow: 0 8px 20px rgba(0,0,0,0.4);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
     letter-spacing: 1px;
 }

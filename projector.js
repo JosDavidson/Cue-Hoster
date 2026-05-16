@@ -28,6 +28,8 @@ db.ref('projectorCommand').on('value', (snapshot) => {
         clearSlide();
     } else if (data.action === 'change_font_size') {
         slideTextEl.style.fontSize = data.size;
+    } else if (data.action === 'update_settings') {
+        applySettings(data);
     }
 });
 
@@ -68,23 +70,124 @@ window.addEventListener('resize', () => {
     // We could adjust font sizes here based on aspect ratio if needed
 });
 
-// Particles background effect
-function createParticles() {
+function applySettings(settings) {
+    if (settings.motionType) {
+        updateBackgroundMotion(settings.motionType);
+    }
+    
+    if (settings.bgGradientStart && settings.bgGradientEnd) {
+        const bgDisplay = document.querySelector('.background-display');
+        if (bgDisplay) {
+            bgDisplay.style.background = `radial-gradient(circle at center, ${settings.bgGradientStart} 0%, ${settings.bgGradientEnd} 100%)`;
+        }
+    }
+
+    if (settings.textColor) {
+        slideTextEl.style.background = 'none';
+        slideTextEl.style.webkitBackgroundClip = 'initial';
+        slideTextEl.style.color = settings.textColor;
+        
+        const mainTitle = document.getElementById('defMainTxt');
+        if (mainTitle) {
+            mainTitle.style.background = 'none';
+            mainTitle.style.webkitBackgroundClip = 'initial';
+            mainTitle.style.color = settings.textColor;
+        }
+    }
+
+    if (document.getElementById('defSub1Txt')) document.getElementById('defSub1Txt').textContent = settings.defSub1 || '';
+    if (document.getElementById('defSub2Txt')) document.getElementById('defSub2Txt').textContent = settings.defSub2 || '';
+    if (document.getElementById('defMainTxt')) document.getElementById('defMainTxt').textContent = settings.defMain || '';
+    if (document.getElementById('defLocTxt')) document.getElementById('defLocTxt').textContent = settings.defLoc || '';
+
+    if (settings.textAnimation) {
+        // Preserve current display state
+        const isShowing = slideTextEl.classList.contains('show');
+        slideTextEl.className = 'slide-text ' + settings.textAnimation;
+        if (isShowing) {
+            slideTextEl.classList.add('show');
+        }
+    }
+}
+
+function updateBackgroundMotion(type) {
     const particlesContainer = document.getElementById('particles');
-    for (let i = 0; i < 50; i++) {
+    if (!particlesContainer) return;
+    
+    particlesContainer.innerHTML = '';
+    
+    if (type === 'none') {
+        return;
+    }
+    
+    const count = type === 'snow' ? 120 : (type === 'bubbles' ? 40 : 80);
+    
+    for (let i = 0; i < count; i++) {
         const particle = document.createElement('div');
         particle.style.position = 'absolute';
-        particle.style.width = Math.random() * 4 + 1 + 'px';
-        particle.style.height = particle.style.width;
-        particle.style.background = 'white';
         particle.style.borderRadius = '50%';
-        particle.style.opacity = Math.random() * 0.5;
-        particle.style.left = Math.random() * 100 + '%';
-        particle.style.top = Math.random() * 100 + '%';
         
-        // Simple animation logic using custom keyframes or just transform
-        const duration = Math.random() * 20 + 10;
-        particle.style.animation = `float ${duration}s infinite linear`;
+        // Random sway value for organic CSS movement
+        const swayAmount = (Math.random() * 40 - 20) + 'vw';
+        particle.style.setProperty('--sway', swayAmount);
+        
+        if (type === 'snow') {
+            const size = Math.random() * 4 + 2;
+            particle.style.width = size + 'px';
+            particle.style.height = size + 'px';
+            particle.style.background = '#ffffff';
+            particle.style.boxShadow = `0 0 ${size * 2}px rgba(255, 255, 255, 0.8)`;
+            particle.style.top = '-20px';
+            particle.style.left = Math.random() * 100 + '%';
+            particle.style.opacity = Math.random() * 0.6 + 0.2;
+            if (size > 4) particle.style.filter = 'blur(1px)';
+            
+            particle.style.animation = `snow-fall ${Math.random() * 12 + 6}s infinite ease-in-out`;
+            particle.style.animationDelay = `-${Math.random() * 10}s`; // start immediately
+            
+        } else if (type === 'bubbles') {
+            const size = Math.random() * 30 + 10;
+            particle.style.width = size + 'px';
+            particle.style.height = size + 'px';
+            particle.style.background = 'linear-gradient(135deg, rgba(255,255,255,0.4) 0%, rgba(255,255,255,0.05) 100%)';
+            particle.style.border = '1px solid rgba(255, 255, 255, 0.4)';
+            particle.style.boxShadow = 'inset 0 0 10px rgba(255,255,255,0.2), 0 0 10px rgba(255,255,255,0.1)';
+            particle.style.backdropFilter = 'blur(2px)';
+            
+            particle.style.bottom = '-40px';
+            particle.style.left = Math.random() * 100 + '%';
+            particle.style.opacity = Math.random() * 0.5 + 0.1;
+            
+            particle.style.animation = `bubble-rise ${Math.random() * 18 + 8}s infinite ease-in-out`;
+            particle.style.animationDelay = `-${Math.random() * 15}s`;
+            
+        } else if (type === 'float-down') {
+            const size = Math.random() * 5 + 1.5;
+            particle.style.width = size + 'px';
+            particle.style.height = size + 'px';
+            particle.style.background = 'rgba(255, 255, 255, 0.9)';
+            particle.style.boxShadow = `0 0 ${size * 3}px rgba(255, 255, 255, 0.9), 0 0 ${size * 6}px rgba(2, 137, 255, 0.5)`;
+            particle.style.top = '-20px';
+            particle.style.left = Math.random() * 100 + '%';
+            particle.style.opacity = Math.random() * 0.7 + 0.3;
+            
+            particle.style.animation = `float-down ${Math.random() * 25 + 10}s infinite ease-in-out`;
+            particle.style.animationDelay = `-${Math.random() * 20}s`;
+            
+        } else {
+            // float-up
+            const size = Math.random() * 5 + 1.5;
+            particle.style.width = size + 'px';
+            particle.style.height = size + 'px';
+            particle.style.background = 'rgba(255, 255, 255, 0.9)';
+            particle.style.boxShadow = `0 0 ${size * 3}px rgba(255, 255, 255, 0.9), 0 0 ${size * 6}px rgba(255, 170, 0, 0.4)`;
+            particle.style.bottom = '-20px';
+            particle.style.left = Math.random() * 100 + '%';
+            particle.style.opacity = Math.random() * 0.7 + 0.3;
+            
+            particle.style.animation = `float-up ${Math.random() * 25 + 10}s infinite ease-in-out`;
+            particle.style.animationDelay = `-${Math.random() * 20}s`;
+        }
         
         particlesContainer.appendChild(particle);
     }
@@ -93,13 +196,32 @@ function createParticles() {
 // Add keyframes dynamically
 const styleInit = document.createElement('style');
 styleInit.innerHTML = `
-@keyframes float {
+@keyframes float-up {
     0% { transform: translateY(0) translateX(0); opacity: 0; }
-    10% { opacity: 0.5; }
-    90% { opacity: 0.5; }
-    100% { transform: translateY(-100vh) translateX(20px); opacity: 0; }
+    15% { opacity: 1; }
+    85% { opacity: 1; }
+    100% { transform: translateY(-110vh) translateX(var(--sway)); opacity: 0; }
+}
+@keyframes float-down {
+    0% { transform: translateY(0) translateX(0); opacity: 0; }
+    15% { opacity: 1; }
+    85% { opacity: 1; }
+    100% { transform: translateY(110vh) translateX(var(--sway)); opacity: 0; }
+}
+@keyframes snow-fall {
+    0% { transform: translateY(0) translateX(0); opacity: 0; }
+    10% { opacity: 1; }
+    90% { opacity: 1; }
+    100% { transform: translateY(110vh) translateX(var(--sway)); opacity: 0; }
+}
+@keyframes bubble-rise {
+    0% { transform: translateY(0) scale(0.6) translateX(0); opacity: 0; }
+    15% { opacity: 1; }
+    85% { opacity: 1; }
+    100% { transform: translateY(-110vh) scale(1.4) translateX(var(--sway)); opacity: 0; }
 }
 `;
 document.head.appendChild(styleInit);
 
-createParticles();
+// Set a default
+updateBackgroundMotion('float-up');
