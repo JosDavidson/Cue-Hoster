@@ -33,6 +33,14 @@ db.ref('projectorCommand').on('value', (snapshot) => {
     }
 });
 
+// Listen to persistent settings changes
+db.ref('projectorSettings').on('value', (snapshot) => {
+    const settings = snapshot.val();
+    if (settings) {
+        applySettings(settings);
+    }
+});
+
 function showSlide(content) {
     // Hide default text when presenting
     if (defaultOverlayEl) {

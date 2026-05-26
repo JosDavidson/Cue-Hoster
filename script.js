@@ -38,6 +38,25 @@ let stagedContent = null;  // content staged in preview but not yet live
 let editingPageId = null;
 let deletedPages = [];
 
+// Folders State
+const DEFAULT_FOLDERS = [
+    { id: 'morning', title: 'Morning Service', isDefault: true },
+    { id: 'evening', title: 'Evening Service', isDefault: true },
+    { id: 'week1', title: 'Week 1 Service', isDefault: true },
+    { id: 'week3', title: 'Week 3 Service', isDefault: true }
+];
+let customFolders = [];
+let expandedFolders = {
+    morning: false,
+    evening: false,
+    week1: false,
+    week3: false
+};
+
+function getFolders() {
+    return [...DEFAULT_FOLDERS, ...customFolders];
+}
+
 // ═══════════════════════════════════════════════
 //  DOM References
 // ═══════════════════════════════════════════════
@@ -66,69 +85,167 @@ const deletePageBtn         = document.getElementById('deletePageBtn');
 // ═══════════════════════════════════════════════
 //  Data Loading
 // ═══════════════════════════════════════════════
-async function loadData() {
+let rawWorshipMethods = [];
+
+async function loadStaticData() {
     try {
         const response = await fetch('worship_methods.json');
-        const rawData = await response.json();
-
-        currentData = rawData.map(item => {
-            const rawSlides = item.content.split(/\n\s*\n/);
-            const slides = rawSlides.filter(s => s.trim().length > 0).map(s => s.trim());
-
-            let titleEn = item.title_en || '';
-            let subtitle = '';
-            if (slides.length > 0) {
-                subtitle = slides[0].split('\n')[0].substring(0, 50);
-            }
-            
-            let title = titleEn && titleEn !== "Worship Content" ? titleEn : `Page ${item.page}`;
-
-            return {
-                id: item.page,
-                title: title,
-                subtitle: subtitle,
-                title_en: titleEn,
-                slides: slides.length > 0 ? slides : [item.content.trim()]
-            };
-        });
-
-        // Load saved custom pages and deleted state
-        const savedCustomPages = localStorage.getItem('custom_church_pages');
-        if (savedCustomPages) {
-            const parsedCustom = JSON.parse(savedCustomPages);
-            // We need to handle where custom pages go. 
-            // For now, we'll keep the logic of prepending them, but 
-            // built-in edits will stay in place if we manage them correctly.
-            currentData = [...parsedCustom, ...currentData];
-        }
-
-        const savedDeleted = localStorage.getItem('church_deleted_pages');
-        if (savedDeleted) {
-            deletedPages = JSON.parse(savedDeleted);
-        }
-
-        currentData = currentData.filter(p => !deletedPages.includes(p.id));
-
-        // Apply saved custom order if exists
-        const savedOrder = localStorage.getItem('church_page_order');
-        if (savedOrder) {
-            const orderArr = JSON.parse(savedOrder);
-            // Sort currentData based on the saved order of IDs
-            currentData.sort((a, b) => {
-                const idxA = orderArr.indexOf(a.id);
-                const idxB = orderArr.indexOf(b.id);
-                // If an ID isn't in the order list (newly added), put it at the end
-                if (idxA === -1 && idxB === -1) return 0;
-                if (idxA === -1) return 1;
-                if (idxB === -1) return -1;
-                return idxA - idxB;
-            });
-        }
-
-        renderPageList(currentData);
+        rawWorshipMethods = await response.json();
+        startFirebaseSync();
     } catch (error) {
-        console.error('Error loading data:', error);
-        showToast('Failed to load content. Ensure worship_methods.json exists.');
+        console.error('Error loading worship methods:', error);
+        showToast('Failed to load static content. Ensure worship_methods.json exists.');
+    }
+}
+
+function syncStateToFirebase() {
+    db.ref('church_app_state').set({
+        customFolders: customFolders || [],
+        expandedFolders: expandedFolders || {},
+        customPages: JSON.parse(localStorage.getItem('custom_church_pages') || '[]'),
+        folderOverrides: JSON.parse(localStorage.getItem('church_built_in_folder_overrides') || '{}'),
+        deletedPages: deletedPages || [],
+        pageOrder: JSON.parse(localStorage.getItem('church_page_order') || '[]'),
+        settings: JSON.parse(localStorage.getItem('church_projector_settings') || '{}'),
+        lastUpdated: Date.now()
+    }).catch(error => {
+        console.error("Firebase sync failed:", error);
+    });
+}
+
+function startFirebaseSync() {
+    db.ref('church_app_state').on('value', (snapshot) => {
+        const state = snapshot.val();
+        
+        if (!state) {
+            // Initial upload to database if completely empty
+            syncStateToFirebase();
+            return;
+        }
+
+        // Apply incoming Firebase state to memory & local storage
+        customFolders = state.customFolders || [];
+        localStorage.setItem('church_custom_folders', JSON.stringify(customFolders));
+        
+        expandedFolders = state.expandedFolders || {};
+        localStorage.setItem('church_expanded_folders', JSON.stringify(expandedFolders));
+        
+        deletedPages = state.deletedPages || [];
+        localStorage.setItem('church_deleted_pages', JSON.stringify(deletedPages));
+        
+        const customPages = state.customPages || [];
+        localStorage.setItem('custom_church_pages', JSON.stringify(customPages));
+        
+        const folderOverrides = state.folderOverrides || {};
+        localStorage.setItem('church_built_in_folder_overrides', JSON.stringify(folderOverrides));
+        
+        const pageOrder = state.pageOrder || [];
+        localStorage.setItem('church_page_order', JSON.stringify(pageOrder));
+
+        if (state.settings) {
+            localStorage.setItem('church_projector_settings', JSON.stringify(state.settings));
+            applySettingsToNavbar(state.settings);
+        }
+
+        rebuildData();
+    });
+}
+
+function rebuildData() {
+    if (rawWorshipMethods.length === 0) return;
+
+    // Process raw static pages
+    let processedData = rawWorshipMethods.map(item => {
+        const rawSlides = item.content.split(/\n\s*\n/);
+        const slides = rawSlides.filter(s => s.trim().length > 0).map(s => s.trim());
+
+        let titleEn = item.title_en || '';
+        let subtitle = '';
+        if (slides.length > 0) {
+            subtitle = slides[0].split('\n')[0].substring(0, 50);
+        }
+        
+        let title = titleEn && titleEn !== "Worship Content" ? titleEn : `Page ${item.page}`;
+
+        // Map built-in page ranges to default folders
+        let folderId = null;
+        const pNum = item.page;
+        if (pNum >= 1 && pNum <= 20) folderId = 'morning';
+        else if (pNum >= 21 && pNum <= 28) folderId = 'evening';
+        else if (pNum >= 29 && pNum <= 74) folderId = 'week1';
+        else if (pNum >= 75 && pNum <= 87) folderId = 'week3';
+
+        return {
+            id: item.page,
+            title: title,
+            subtitle: subtitle,
+            title_en: titleEn,
+            folderId: folderId,
+            slides: slides.length > 0 ? slides : [item.content.trim()]
+        };
+    });
+
+    // Merge custom pages from synced state
+    const savedCustomPages = localStorage.getItem('custom_church_pages');
+    if (savedCustomPages) {
+        const parsedCustom = JSON.parse(savedCustomPages);
+        currentData = [...parsedCustom, ...processedData];
+    } else {
+        currentData = processedData;
+    }
+
+    // Apply built-in folder overrides
+    const savedOverrides = localStorage.getItem('church_built_in_folder_overrides');
+    if (savedOverrides) {
+        const overrides = JSON.parse(savedOverrides);
+        currentData.forEach(page => {
+            if (overrides[page.id] !== undefined) {
+                page.folderId = overrides[page.id];
+            }
+        });
+    }
+
+    // Apply deleted pages
+    const savedDeleted = localStorage.getItem('church_deleted_pages');
+    if (savedDeleted) {
+        deletedPages = JSON.parse(savedDeleted);
+    }
+    currentData = currentData.filter(p => !deletedPages.includes(p.id));
+
+    // Apply saved custom order if exists
+    const savedOrder = localStorage.getItem('church_page_order');
+    if (savedOrder) {
+        const orderArr = JSON.parse(savedOrder);
+        currentData.sort((a, b) => {
+            const idxA = orderArr.indexOf(a.id);
+            const idxB = orderArr.indexOf(b.id);
+            if (idxA === -1 && idxB === -1) return 0;
+            if (idxA === -1) return 1;
+            if (idxB === -1) return -1;
+            return idxA - idxB;
+        });
+    }
+
+    // Safely preserve page selection by ID
+    const activeId = currentPageIndex !== -1 && currentData[currentPageIndex] ? currentData[currentPageIndex].id : null;
+
+    renderPageList(currentData);
+
+    if (activeId !== null) {
+        const newIndex = currentData.findIndex(p => p.id === activeId);
+        if (newIndex !== -1) {
+            currentPageIndex = newIndex;
+            const pageItems = document.querySelectorAll('.page-item');
+            pageItems.forEach((item) => {
+                if (+item.dataset.index === newIndex) {
+                    item.classList.add('active');
+                } else {
+                    item.classList.remove('active');
+                }
+            });
+        } else {
+            resetControlPanel();
+        }
     }
 }
 
@@ -140,6 +257,7 @@ let dragStartIndex = null;
 function saveOrder() {
     const order = currentData.map(p => p.id);
     localStorage.setItem('church_page_order', JSON.stringify(order));
+    syncStateToFirebase();
 }
 
 function handleDragStart(e) {
@@ -161,6 +279,27 @@ function handleDragLeave(e) {
     this.classList.remove('drag-over');
 }
 
+function savePageFolder(pageId, folderId) {
+    const pageObj = currentData.find(p => p.id === pageId);
+    if (!pageObj) return;
+    
+    pageObj.folderId = folderId;
+    
+    if (typeof pageId === 'string' && pageId.startsWith('custom_')) {
+        let customArr = JSON.parse(localStorage.getItem('custom_church_pages') || '[]');
+        const idx = customArr.findIndex(p => p.id === pageId);
+        if (idx !== -1) {
+            customArr[idx].folderId = folderId;
+            localStorage.setItem('custom_church_pages', JSON.stringify(customArr));
+        }
+    } else {
+        let overrides = JSON.parse(localStorage.getItem('church_built_in_folder_overrides') || '{}');
+        overrides[pageId] = folderId;
+        localStorage.setItem('church_built_in_folder_overrides', JSON.stringify(overrides));
+    }
+    syncStateToFirebase();
+}
+
 function handleDrop(e) {
     e.stopPropagation();
     const dragEndIndex = +this.dataset.index;
@@ -169,6 +308,17 @@ function handleDrop(e) {
         // Save current active page ID to restore selection
         const activeId = currentPageIndex !== -1 && currentData[currentPageIndex] ? currentData[currentPageIndex].id : null;
         
+        const draggedPage = currentData[dragStartIndex];
+        const targetPage = currentData[dragEndIndex];
+        
+        if (draggedPage && targetPage && draggedPage.folderId !== targetPage.folderId) {
+            savePageFolder(draggedPage.id, targetPage.folderId);
+            if (targetPage.folderId) {
+                expandedFolders[targetPage.folderId] = true;
+                localStorage.setItem('church_expanded_folders', JSON.stringify(expandedFolders));
+            }
+        }
+
         const movedItem = currentData.splice(dragStartIndex, 1)[0];
         currentData.splice(dragEndIndex, 0, movedItem);
         
@@ -190,47 +340,219 @@ function handleDragEnd(e) {
 }
 
 // ═══════════════════════════════════════════════
-//  Render Page List
+//  Render Page List & Folders
 // ═══════════════════════════════════════════════
 function renderPageList(data) {
     pageListEl.innerHTML = '';
-    data.forEach((page, index) => {
-        const li = document.createElement('li');
-        li.className = 'page-item';
-        li.draggable = true;
-        li.dataset.index = index;
+    const term = searchInput.value.trim().toLowerCase();
+    
+    if (term) {
+        // Render search results as a flat list
+        data.forEach((page, index) => {
+            const matches = page.title.toLowerCase().includes(term) ||
+                (page.subtitle && page.subtitle.toLowerCase().includes(term)) ||
+                (page.title_en && page.title_en.toLowerCase().includes(term)) ||
+                page.slides.some(s => s.toLowerCase().includes(term));
+                
+            if (matches) {
+                const li = document.createElement('li');
+                li.className = 'page-item';
+                if (currentPageIndex === index) {
+                    li.classList.add('active');
+                }
+                li.innerHTML = `
+                    <div class="page-title-main">${page.title}</div>
+                    ${page.subtitle ? `<div class="page-title-sub">${page.subtitle}</div>` : ''}
+                `;
+                li.onclick = () => selectPage(index);
+                pageListEl.appendChild(li);
+            }
+        });
+        return;
+    }
+
+    // Normal folder view
+    const folders = getFolders();
+    
+    // Render each folder
+    folders.forEach(folder => {
+        const folderLi = document.createElement('li');
+        folderLi.className = 'folder-item';
         
-        li.innerHTML = `
-            <div class="page-title-main">${page.title}</div>
-            ${page.subtitle ? `<div class="page-title-sub">${page.subtitle}</div>` : ''}
+        const isExpanded = !!expandedFolders[folder.id];
+        
+        folderLi.innerHTML = `
+            <div class="folder-header" data-folder-id="${folder.id}">
+                <span class="folder-toggle-icon">${isExpanded ? '▼' : '▶'}</span>
+                <svg class="folder-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+                </svg>
+                <span class="folder-title" style="flex:1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${folder.title}</span>
+                ${!folder.isDefault ? `
+                    <div class="folder-actions" style="display:flex; gap:4px; margin-left: 8px;" onclick="event.stopPropagation();">
+                        <button class="icon-btn folder-action-btn" onclick="openFolderEditModal('${folder.id}')" title="Rename Folder" style="padding: 2px; line-height: 0.5; border:none; background:none;">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                        </button>
+                        <button class="icon-btn folder-action-btn" onclick="deleteFolder('${folder.id}')" title="Delete Folder" style="padding: 2px; line-height: 0.5; border:none; background:none; color: var(--danger);">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                        </button>
+                    </div>
+                ` : ''}
+            </div>
         `;
         
-        li.addEventListener('dragstart', handleDragStart);
-        li.addEventListener('dragover', handleDragOver);
-        li.addEventListener('drop', handleDrop);
-        li.addEventListener('dragenter', handleDragEnter);
-        li.addEventListener('dragleave', handleDragLeave);
-        li.addEventListener('dragend', handleDragEnd);
+        const headerEl = folderLi.querySelector('.folder-header');
+        headerEl.addEventListener('click', () => toggleFolder(folder.id));
         
-        li.onclick = () => selectPage(index);
-        pageListEl.appendChild(li);
+        // Drag and Drop onto Folder Header
+        headerEl.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+        });
+        
+        headerEl.addEventListener('dragenter', function(e) {
+            e.preventDefault();
+            this.classList.add('drag-over');
+        });
+        
+        headerEl.addEventListener('dragleave', function(e) {
+            this.classList.remove('drag-over');
+        });
+        
+        headerEl.addEventListener('drop', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            this.classList.remove('drag-over');
+            
+            if (dragStartIndex !== null && currentData[dragStartIndex]) {
+                const draggedPage = currentData[dragStartIndex];
+                const targetFolderId = this.dataset.folderId;
+                
+                savePageFolder(draggedPage.id, targetFolderId);
+                
+                expandedFolders[targetFolderId] = true;
+                localStorage.setItem('church_expanded_folders', JSON.stringify(expandedFolders));
+                
+                showToast(`Moved "${draggedPage.title}" to "${folder.title}"`);
+                renderPageList(currentData);
+            }
+        });
+        
+        if (isExpanded) {
+            const pagesUl = document.createElement('ul');
+            pagesUl.className = 'folder-pages';
+            
+            let count = 0;
+            data.forEach((page, index) => {
+                if (page.folderId === folder.id) {
+                    const li = createPageItem(page, index);
+                    pagesUl.appendChild(li);
+                    count++;
+                }
+            });
+            
+            if (count === 0) {
+                const emptyLi = document.createElement('li');
+                emptyLi.style.cssText = 'padding:6px 14px; color:var(--text-dim); font-size:0.75rem;';
+                emptyLi.textContent = 'Empty Folder';
+                pagesUl.appendChild(emptyLi);
+            }
+            
+            folderLi.appendChild(pagesUl);
+        }
+        
+        pageListEl.appendChild(folderLi);
     });
+    
+    // Render unassigned pages at the bottom
+    const folderIds = folders.map(f => f.id);
+    data.forEach((page, index) => {
+        if (!page.folderId || !folderIds.includes(page.folderId)) {
+            const li = createPageItem(page, index);
+            pageListEl.appendChild(li);
+        }
+    });
+
+    // Handle dragging a page and dropping it outside of folders (onto empty sidebar list space)
+    pageListEl.addEventListener('dragover', (e) => {
+        e.preventDefault();
+    });
+    pageListEl.addEventListener('drop', (e) => {
+        if (e.target === pageListEl) {
+            e.preventDefault();
+            if (dragStartIndex !== null && currentData[dragStartIndex]) {
+                const draggedPage = currentData[dragStartIndex];
+                if (draggedPage.folderId !== null) {
+                    savePageFolder(draggedPage.id, null);
+                    showToast(`Moved "${draggedPage.title}" outside of folders`);
+                    renderPageList(currentData);
+                }
+            }
+        }
+    });
+}
+
+function createPageItem(page, index) {
+    const li = document.createElement('li');
+    li.className = 'page-item';
+    li.draggable = true;
+    li.dataset.index = index;
+    
+    if (currentPageIndex === index) {
+        li.classList.add('active');
+    }
+    
+    li.innerHTML = `
+        <div class="page-title-main">${page.title}</div>
+        ${page.subtitle ? `<div class="page-title-sub">${page.subtitle}</div>` : ''}
+    `;
+    
+    li.addEventListener('dragstart', handleDragStart);
+    li.addEventListener('dragover', handleDragOver);
+    li.addEventListener('drop', handleDrop);
+    li.addEventListener('dragenter', handleDragEnter);
+    li.addEventListener('dragleave', handleDragLeave);
+    li.addEventListener('dragend', handleDragEnd);
+    
+    li.onclick = () => selectPage(index);
+    return li;
+}
+
+function toggleFolder(folderId) {
+    expandedFolders[folderId] = !expandedFolders[folderId];
+    localStorage.setItem('church_expanded_folders', JSON.stringify(expandedFolders));
+    syncStateToFirebase();
+    renderPageList(currentData);
 }
 
 // ═══════════════════════════════════════════════
 //  Page Selection
 // ═══════════════════════════════════════════════
 function selectPage(index) {
-    if (currentPageIndex !== -1) {
-        pageListEl.children[currentPageIndex]?.classList.remove('active');
-    }
-    currentPageIndex = index;
-    pageListEl.children[currentPageIndex]?.classList.add('active');
-
     const page = currentData[index];
-    currentPageTitle.textContent = page.title;
-    if (pageActions) pageActions.classList.remove('hidden');
-    renderSlideList(page.slides);
+    if (page && page.folderId) {
+        expandedFolders[page.folderId] = true;
+        localStorage.setItem('church_expanded_folders', JSON.stringify(expandedFolders));
+        syncStateToFirebase();
+    }
+
+    currentPageIndex = index;
+    
+    // Rerender sidebar to properly show active styles on folders/pages
+    renderPageList(currentData);
+
+    if (page) {
+        currentPageTitle.textContent = page.title;
+        if (pageActions) pageActions.classList.remove('hidden');
+        renderSlideList(page.slides);
+    }
+
+    // Switch view to content on mobile responsive layouts
+    const appContainer = document.querySelector('.app-container');
+    if (appContainer) {
+        appContainer.classList.remove('view-sidebar');
+        appContainer.classList.add('view-content');
+    }
 }
 
 // ═══════════════════════════════════════════════
@@ -288,9 +610,19 @@ function presentSlide(index, content) {
 }
 
 // ═══════════════════════════════════════════════
-//  Clear Screen
+//  Clear Screen & Control Panel Reset
 // ═══════════════════════════════════════════════
 function clearScreen() {
+    // Only clear the live projection, keeping the active page/slides visible
+    if (currentSlideIndex !== -1 && slideBlocks[currentSlideIndex]) {
+        slideBlocks[currentSlideIndex].classList.remove('active');
+    }
+    currentSlideIndex = -1;
+    livePreviewContent.innerHTML = '<em>On Screen</em>';
+    sendCommand('clear_slide');
+}
+
+function resetControlPanel() {
     if (currentSlideIndex !== -1 && slideBlocks[currentSlideIndex]) {
         slideBlocks[currentSlideIndex].classList.remove('active');
     }
@@ -308,6 +640,13 @@ function clearScreen() {
     goLiveBtn.style.opacity = '';
     goLiveBtn.style.borderColor = '';
     sendCommand('clear_slide');
+
+    // Switch view back to sidebar on mobile responsive layouts
+    const appContainer = document.querySelector('.app-container');
+    if (appContainer) {
+        appContainer.classList.remove('view-content');
+        appContainer.classList.add('view-sidebar');
+    }
 }
 
 // ═══════════════════════════════════════════════
@@ -357,33 +696,11 @@ nextSlideBtn.addEventListener('click', () => {
 // ═══════════════════════════════════════════════
 //  Search Filter
 // ═══════════════════════════════════════════════
-searchInput.addEventListener('input', (e) => {
-    const term = e.target.value.toLowerCase();
-    
-    // When searching, disable drag and drop by just rendering a filtered view
-    if (term) {
-        const filtered = currentData.map((page, index) => ({...page, originalIndex: index})).filter(page =>
-            page.title.toLowerCase().includes(term) ||
-            (page.subtitle && page.subtitle.toLowerCase().includes(term)) ||
-            (page.title_en && page.title_en.toLowerCase().includes(term)) ||
-            page.slides.some(s => s.toLowerCase().includes(term))
-        );
-        
-        pageListEl.innerHTML = '';
-        filtered.forEach((page) => {
-            const li = document.createElement('li');
-            li.className = 'page-item';
-            // Disable drag while searching to avoid index mess
-            li.innerHTML = `
-                <div class="page-title-main">${page.title}</div>
-                ${page.subtitle ? `<div class="page-title-sub">${page.subtitle}</div>` : ''}
-            `;
-            li.onclick = () => selectPage(page.originalIndex);
-            pageListEl.appendChild(li);
-        });
-    } else {
-        renderPageList(currentData);
-    }
+// ═══════════════════════════════════════════════
+//  Search Filter
+// ═══════════════════════════════════════════════
+searchInput.addEventListener('input', () => {
+    renderPageList(currentData);
 });
 
 // ═══════════════════════════════════════════════
@@ -430,12 +747,33 @@ const saveCustomTextBtn = document.getElementById('saveCustomTextBtn');
 const customTitleInput  = document.getElementById('customTitle');
 const customContentInput= document.getElementById('customContent');
 
+function populateFolderDropdown() {
+    const selectEl = document.getElementById('customFolder');
+    if (!selectEl) return;
+    
+    selectEl.innerHTML = '<option value="">-- No Folder --</option>';
+    const folders = getFolders();
+    folders.forEach(folder => {
+        const option = document.createElement('option');
+        option.value = folder.id;
+        option.textContent = folder.title;
+        selectEl.appendChild(option);
+    });
+}
+
 function openModal() {
     editingPageId = null;
     customTitleInput.value = '';
     customContentInput.value = '';
+    
+    populateFolderDropdown();
+    document.getElementById('customFolder').value = '';
+
     document.getElementById('addTextModal').querySelector('h3').textContent = 'Add Custom Text';
     addTextModal.classList.remove('hidden');
+    setTimeout(() => {
+        customTitleInput.focus();
+    }, 50);
 }
 
 function closeModal() {
@@ -448,19 +786,23 @@ function saveCustomText() {
     if (!content) { showToast('Content cannot be empty'); return; }
 
     const slides = content.split(/\n\s*\n/).filter(s => s.trim()).map(s => s.trim());
+    const folderId = document.getElementById('customFolder').value || null;
 
     if (editingPageId) {
+        let finalPageId = editingPageId;
         if (typeof editingPageId === 'string') {
             const pageObj = currentData.find(p => p.id === editingPageId);
             if (pageObj) {
                 pageObj.title = title;
                 pageObj.slides = slides;
+                pageObj.folderId = folderId;
             }
             let customArr = JSON.parse(localStorage.getItem('custom_church_pages') || '[]');
             const idx = customArr.findIndex(p => p.id === editingPageId);
             if (idx !== -1) {
                 customArr[idx].title = title;
                 customArr[idx].slides = slides;
+                customArr[idx].folderId = folderId;
                 localStorage.setItem('custom_church_pages', JSON.stringify(customArr));
             }
             showToast('Page updated successfully!');
@@ -470,7 +812,8 @@ function saveCustomText() {
                 deletedPages.push(editingPageId);
                 localStorage.setItem('church_deleted_pages', JSON.stringify(deletedPages));
                 
-                const newPage = { id: 'custom_' + Date.now(), title, slides };
+                const newPage = { id: 'custom_' + Date.now(), title, slides, folderId };
+                finalPageId = newPage.id;
                 
                 // Replace in-place so it stays in the same position
                 currentData[idx] = newPage;
@@ -481,20 +824,33 @@ function saveCustomText() {
                 showToast('Page updated in position!');
             }
         }
-        clearScreen();
+        
+        renderPageList(currentData);
+        saveOrder();
+
+        const newIndex = currentData.findIndex(p => p.id === finalPageId);
+        if (newIndex !== -1) {
+            selectPage(newIndex);
+        }
+        closeModal();
     } else {
-        const newPage = { id: 'custom_' + Date.now(), title, slides };
+        const newPage = { id: 'custom_' + Date.now(), title, slides, folderId };
         currentData.unshift(newPage);
         const savedCustomPages = localStorage.getItem('custom_church_pages');
         let customArr = savedCustomPages ? JSON.parse(savedCustomPages) : [];
         customArr.unshift(newPage);
         localStorage.setItem('custom_church_pages', JSON.stringify(customArr));
         showToast('Custom text saved successfully!');
-    }
+        
+        renderPageList(currentData);
+        saveOrder();
 
-    renderPageList(currentData);
-    saveOrder();
-    closeModal();
+        const newIndex = currentData.findIndex(p => p.id === newPage.id);
+        if (newIndex !== -1) {
+            selectPage(newIndex);
+        }
+        closeModal();
+    }
 }
 
 addManualTextBtn.addEventListener('click', openModal);
@@ -502,14 +858,140 @@ closeModalBtn.addEventListener('click', closeModal);
 cancelModalBtn.addEventListener('click', closeModal);
 saveCustomTextBtn.addEventListener('click', saveCustomText);
 
+// Paste clipboard content when content edit textarea is clicked (only during new content creation and if empty)
+customContentInput.addEventListener('click', async () => {
+    if (!editingPageId && !customContentInput.value.trim()) {
+        try {
+            const text = await navigator.clipboard.readText();
+            if (text) {
+                customContentInput.value = text;
+                showToast('Clipboard content pasted!');
+            }
+        } catch (err) {
+            console.error('Failed to read clipboard: ', err);
+        }
+    }
+});
+
+// Add/Edit Folder Modal UX & Actions
+let editingFolderId = null;
+
+const folderModal = document.getElementById('folderModal');
+const closeFolderModalBtn = document.getElementById('closeFolderModalBtn');
+const cancelFolderModalBtn = document.getElementById('cancelFolderModalBtn');
+const saveFolderBtn = document.getElementById('saveFolderBtn');
+const folderNameInput = document.getElementById('folderNameInput');
+
+function openFolderEditModal(folderId = null) {
+    editingFolderId = folderId;
+    const titleEl = document.getElementById('folderModalTitle');
+    
+    if (folderId) {
+        titleEl.textContent = 'Rename Folder';
+        const folder = customFolders.find(f => f.id === folderId);
+        folderNameInput.value = folder ? folder.title : '';
+    } else {
+        titleEl.textContent = 'Create Folder';
+        folderNameInput.value = '';
+    }
+    
+    folderModal.classList.remove('hidden');
+    setTimeout(() => folderNameInput.focus(), 50);
+}
+
+function closeFolderModal() {
+    folderModal.classList.add('hidden');
+    editingFolderId = null;
+}
+
+if (closeFolderModalBtn) closeFolderModalBtn.addEventListener('click', closeFolderModal);
+if (cancelFolderModalBtn) cancelFolderModalBtn.addEventListener('click', closeFolderModal);
+if (folderModal) {
+    folderModal.addEventListener('click', (e) => {
+        if (e.target === folderModal) closeFolderModal();
+    });
+}
+
+if (saveFolderBtn) {
+    saveFolderBtn.addEventListener('click', () => {
+        const folderName = folderNameInput.value.trim();
+        if (!folderName) { showToast('Folder name cannot be empty'); return; }
+        
+        if (editingFolderId) {
+            // Edit existing folder name
+            const folder = customFolders.find(f => f.id === editingFolderId);
+            if (folder) {
+                folder.title = folderName;
+                localStorage.setItem('church_custom_folders', JSON.stringify(customFolders));
+                syncStateToFirebase();
+                showToast('Folder renamed successfully!');
+            }
+        } else {
+            // Create new folder
+            const newFolder = {
+                id: 'folder_' + Date.now(),
+                title: folderName,
+                isDefault: false
+            };
+            
+            customFolders.push(newFolder);
+            localStorage.setItem('church_custom_folders', JSON.stringify(customFolders));
+            expandedFolders[newFolder.id] = true;
+            localStorage.setItem('church_expanded_folders', JSON.stringify(expandedFolders));
+            syncStateToFirebase();
+            showToast('Folder created successfully!');
+        }
+        
+        renderPageList(currentData);
+        closeFolderModal();
+    });
+}
+
+const addFolderBtn = document.getElementById('addFolderBtn');
+if (addFolderBtn) {
+    addFolderBtn.addEventListener('click', () => {
+        openFolderEditModal(null);
+    });
+}
+
+function deleteFolder(folderId) {
+    if (!confirm('Are you sure you want to delete this folder? Pages inside will not be deleted.')) return;
+    
+    // Remove folder
+    customFolders = customFolders.filter(f => f.id !== folderId);
+    localStorage.setItem('church_custom_folders', JSON.stringify(customFolders));
+    
+    // Clear folderId from pages that belong to this folder
+    currentData.forEach(page => {
+        if (page.folderId === folderId) {
+            savePageFolder(page.id, null);
+        }
+    });
+    
+    delete expandedFolders[folderId];
+    localStorage.setItem('church_expanded_folders', JSON.stringify(expandedFolders));
+    syncStateToFirebase();
+    
+    renderPageList(currentData);
+    showToast('Folder deleted');
+}
+
 editPageBtn.addEventListener('click', () => {
     if (currentPageIndex === -1) return;
     const page = currentData[currentPageIndex];
     editingPageId = page.id;
     customTitleInput.value = page.title.replace(/^Page \d+ - /, '').replace(/Page \d+ - .* \| /, '');
     customContentInput.value = page.slides.join('\n\n');
+    
+    populateFolderDropdown();
+    document.getElementById('customFolder').value = page.folderId || '';
+
     document.getElementById('addTextModal').querySelector('h3').textContent = 'Edit Page';
     addTextModal.classList.remove('hidden');
+    setTimeout(() => {
+        customTitleInput.focus();
+        customTitleInput.select();
+    }, 50);
 });
 
 deletePageBtn.addEventListener('click', () => {
@@ -526,14 +1008,27 @@ deletePageBtn.addEventListener('click', () => {
         localStorage.setItem('custom_church_pages', JSON.stringify(customArr));
     }
     
+    syncStateToFirebase();
     currentData.splice(currentPageIndex, 1);
-    clearScreen();
+    resetControlPanel();
     renderPageList(currentData);
     showToast('Page deleted');
 });
 
 // Close modal on backdrop click
 addTextModal.addEventListener('click', (e) => { if (e.target === addTextModal) closeModal(); });
+
+// Back to sidebar button listener for mobile views
+const backToSidebarBtn = document.getElementById('backToSidebarBtn');
+if (backToSidebarBtn) {
+    backToSidebarBtn.addEventListener('click', () => {
+        const appContainer = document.querySelector('.app-container');
+        if (appContainer) {
+            appContainer.classList.remove('view-content');
+            appContainer.classList.add('view-sidebar');
+        }
+    });
+}
 
 // ═══════════════════════════════════════════════
 //  Nav Tabs & Popups
@@ -603,6 +1098,13 @@ document.querySelectorAll('.nav-popup-field input[type="text"]').forEach(input =
     });
 });
 
+// Auto-save form inputs as user types
+document.querySelectorAll('.nav-popup-field input[type="text"]').forEach(input => {
+    input.addEventListener('input', () => {
+        saveSettings(true);
+    });
+});
+
 // Auto-save color pickers on change
 document.querySelectorAll('.nav-popup-field input[type="color"]').forEach(input => {
     input.addEventListener('input', () => {
@@ -613,11 +1115,7 @@ document.querySelectorAll('.nav-popup-field input[type="color"]').forEach(input 
 // ═══════════════════════════════════════════════
 //  Settings (Inline in Right Panel)
 // ═══════════════════════════════════════════════
-function loadSettings() {
-    const saved = localStorage.getItem('church_projector_settings');
-    if (!saved) return;
-    const s = JSON.parse(saved);
-
+function applySettingsToNavbar(s) {
     const set = (id, val) => { const el = document.getElementById(id); if (el && val !== undefined) el.value = val; };
     set('motionType',       s.motionType       || 'float-up');
     set('bgGradientStart',  s.bgGradientStart  || '#1b2735');
@@ -646,7 +1144,13 @@ function loadSettings() {
         currentFontSize = parseFloat(s.fontSize);
         currentFontSizeDisplay.textContent = currentFontSize.toFixed(1) + 'vw';
     }
+}
 
+function loadSettings() {
+    const saved = localStorage.getItem('church_projector_settings');
+    if (!saved) return;
+    const s = JSON.parse(saved);
+    applySettingsToNavbar(s);
     sendCommand('update_settings', s);
 }
 
@@ -669,7 +1173,9 @@ function gatherSettings() {
 function saveSettings(silent = false) {
     const settings = gatherSettings();
     localStorage.setItem('church_projector_settings', JSON.stringify(settings));
+    db.ref('projectorSettings').set(settings);
     sendCommand('update_settings', settings);
+    syncStateToFirebase();
     
     if (!silent) {
         showToast('Settings saved and applied!');
@@ -811,6 +1317,27 @@ async function fetchOnlineLyrics(url, title) {
 }
 
 // ═══════════════════════════════════════════════
+//  About View Modal Overlay Toggle
+// ═══════════════════════════════════════════════
+const navLogoBtn = document.getElementById('navLogoBtn');
+const aboutView = document.getElementById('about-view');
+const closeAboutBtn = document.getElementById('closeAboutBtn');
+
+if (navLogoBtn && aboutView) {
+    navLogoBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        aboutView.classList.remove('hidden');
+    });
+}
+
+if (closeAboutBtn && aboutView) {
+    closeAboutBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        aboutView.classList.add('hidden');
+    });
+}
+
+// ═══════════════════════════════════════════════
 //  Keyboard Shortcuts
 // ═══════════════════════════════════════════════
 document.addEventListener('keydown', (e) => {
@@ -825,6 +1352,7 @@ document.addEventListener('keydown', (e) => {
     } else if (e.key === 'Escape') {
         closeModal();
         searchOnlineModal.classList.add('hidden');
+        if (aboutView) aboutView.classList.add('hidden');
     }
 });
 
@@ -832,6 +1360,6 @@ document.addEventListener('keydown', (e) => {
 //  Init
 // ═══════════════════════════════════════════════
 window.addEventListener('DOMContentLoaded', () => {
-    loadData();
+    loadStaticData();
     loadSettings();
 });
