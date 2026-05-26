@@ -3,7 +3,7 @@
 ## Project Purpose Statement
 “The purpose of this project is to develop a remote slide presentation control system that enables church presentations to be managed efficiently from multiple devices, improving coordination, automation, and the overall worship experience during live services.”
 
-## Problem Your Project Solves
+## Problem My Project Solves
 *   **Delayed slide transitions**: Instant synchronization between controller and projector.
 *   **Dependence on a single operator**: Multiple devices can control or monitor the presentation.
 *   **Miscommunication during worship**: Real-time updates and clear previewing of content.
