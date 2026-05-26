@@ -1118,8 +1118,8 @@ document.querySelectorAll('.nav-popup-field input[type="color"]').forEach(input 
 function applySettingsToNavbar(s) {
     const set = (id, val) => { const el = document.getElementById(id); if (el && val !== undefined) el.value = val; };
     set('motionType',       s.motionType       || 'float-up');
-    set('bgGradientStart',  s.bgGradientStart  || '#1b2735');
-    set('bgGradientEnd',    s.bgGradientEnd    || '#090a0f');
+    set('bgGradientStart',  s.bgGradientStart  || '#10172b');
+    set('bgGradientEnd',    s.bgGradientEnd    || '#040711');
     set('textColor',        s.textColor        || '#ffffff');
     set('textAnimation',    s.textAnimation    || 'fade');
     set('defSub1',          s.defSub1          || 'தென்னிந்திய திருச்சபை');
