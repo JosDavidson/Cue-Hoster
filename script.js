@@ -583,6 +583,10 @@ function renderSlideList(slides) {
         div.appendChild(numDiv);
         div.appendChild(txtDiv);
         div.onclick = () => presentSlide(index, slideContent);
+        div.ondblclick = () => {
+            presentSlide(index, slideContent);
+            goLiveBtn.click();
+        };
 
         slideBlocks.push(div);
         slideListEl.appendChild(div);
