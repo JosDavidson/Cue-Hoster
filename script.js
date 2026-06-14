@@ -1361,9 +1361,351 @@ document.addEventListener('keydown', (e) => {
 });
 
 // ═══════════════════════════════════════════════
+//  Admin Authentication & Device Management
+// ═══════════════════════════════════════════════
+
+function getDeviceId() {
+    let id = localStorage.getItem('cue_device_id');
+    if (!id) {
+        id = 'dev_' + Math.random().toString(36).substring(2, 15) + '_' + Date.now();
+        localStorage.setItem('cue_device_id', id);
+    }
+    return id;
+}
+
+function getDeviceName() {
+    const ua = navigator.userAgent;
+    let os = "Unknown OS";
+    let browser = "Unknown Browser";
+
+    if (ua.indexOf("Win") !== -1) os = "Windows";
+    else if (ua.indexOf("Mac") !== -1) os = "macOS";
+    else if (ua.indexOf("X11") !== -1) os = "Linux";
+    else if (ua.indexOf("Linux") !== -1) os = "Linux";
+    else if (ua.indexOf("Android") !== -1) os = "Android";
+    else if (ua.indexOf("iPhone") !== -1 || ua.indexOf("iPad") !== -1) os = "iOS";
+
+    if (ua.indexOf("Chrome") !== -1) browser = "Chrome";
+    else if (ua.indexOf("Safari") !== -1 && ua.indexOf("Chrome") === -1) browser = "Safari";
+    else if (ua.indexOf("Firefox") !== -1) browser = "Firefox";
+    else if (ua.indexOf("MSIE") !== -1 || !!document.documentMode) browser = "IE";
+    else if (ua.indexOf("Edge") !== -1) browser = "Edge";
+
+    return `${browser} on ${os}`;
+}
+
+function isLoggedIn() {
+    return localStorage.getItem('cue_admin_logged_in') === 'true';
+}
+
+function checkAuth() {
+    const loginOverlay = document.getElementById('loginOverlay');
+    if (!isLoggedIn()) {
+        loginOverlay.classList.remove('hidden');
+        setupLoginHandlers();
+    } else {
+        const deviceId = getDeviceId();
+        db.ref(`admin_devices/${deviceId}`).once('value').then(snapshot => {
+            if (snapshot.exists()) {
+                onAuthSuccess();
+            } else {
+                localStorage.removeItem('cue_admin_logged_in');
+                loginOverlay.classList.remove('hidden');
+                setupLoginHandlers();
+                showToast('Session expired or revoked.');
+            }
+        }).catch(err => {
+            console.error("Auth verify failed, fallback to local:", err);
+            onAuthSuccess();
+        });
+    }
+}
+
+function setupLoginHandlers() {
+    const loginForm = document.getElementById('loginForm');
+    const loginUsernameInput = document.getElementById('loginUsername');
+    const loginPasswordInput = document.getElementById('loginPassword');
+    const loginErrorMsg = document.getElementById('loginErrorMsg');
+    
+    if (!loginForm) return;
+    
+    loginForm.onsubmit = (e) => {
+        e.preventDefault();
+        const username = loginUsernameInput.value.trim();
+        const password = loginPasswordInput.value.trim();
+        
+        if (username === 'admin' && password === 'stjohns') {
+            loginErrorMsg.classList.add('hidden');
+            localStorage.setItem('cue_admin_logged_in', 'true');
+            onAuthSuccess();
+        } else {
+            loginErrorMsg.classList.remove('hidden');
+            loginPasswordInput.value = '';
+            loginPasswordInput.focus();
+        }
+    };
+}
+
+let authInitialized = false;
+function onAuthSuccess() {
+    const loginOverlay = document.getElementById('loginOverlay');
+    if (loginOverlay) loginOverlay.classList.add('hidden');
+    
+    const deviceId = getDeviceId();
+    const deviceName = getDeviceName();
+    
+    const deviceRef = db.ref(`admin_devices/${deviceId}`);
+    deviceRef.update({
+        id: deviceId,
+        name: deviceName,
+        loginTime: Date.now(),
+        lastActive: Date.now(),
+        online: true
+    }).then(() => {
+        deviceRef.child('online').onDisconnect().set(false);
+        deviceRef.child('lastActive').onDisconnect().set(Date.now());
+    });
+    
+    if (!window.activeInterval) {
+        window.activeInterval = setInterval(() => {
+            if (isLoggedIn()) {
+                db.ref(`admin_devices/${deviceId}`).update({
+                    lastActive: Date.now(),
+                    online: true
+                });
+            }
+        }, 20000);
+    }
+    
+    deviceRef.on('value', (snapshot) => {
+        if (isLoggedIn() && !snapshot.exists()) {
+            logoutCurrentDevice(false);
+            showToast('Your session has been revoked from another device.');
+        }
+    });
+    
+    db.ref('admin_devices').on('value', (snapshot) => {
+        const devices = snapshot.val();
+        updateDevicesUI(devices);
+    });
+    
+    if (!authInitialized) {
+        authInitialized = true;
+        loadStaticData();
+        loadSettings();
+        setupDevicesDropdownHandlers();
+    }
+}
+
+function logoutCurrentDevice(notifyDb = true) {
+    const deviceId = getDeviceId();
+    
+    if (notifyDb) {
+        db.ref(`admin_devices/${deviceId}`).remove().catch(err => console.error(err));
+    }
+    
+    db.ref(`admin_devices/${deviceId}`).off();
+    db.ref('admin_devices').off();
+    if (window.activeInterval) {
+        clearInterval(window.activeInterval);
+        window.activeInterval = null;
+    }
+    
+    localStorage.removeItem('cue_admin_logged_in');
+    authInitialized = false;
+    
+    db.ref('church_app_state').off();
+    
+    resetControlPanel();
+    
+    const loginOverlay = document.getElementById('loginOverlay');
+    if (loginOverlay) {
+        loginOverlay.classList.remove('hidden');
+        setupLoginHandlers();
+        document.getElementById('loginUsername').value = '';
+        document.getElementById('loginPassword').value = '';
+        document.getElementById('loginErrorMsg').classList.add('hidden');
+    }
+}
+
+function logoutDevice(targetDeviceId) {
+    if (targetDeviceId === getDeviceId()) {
+        logoutCurrentDevice();
+    } else {
+        db.ref(`admin_devices/${targetDeviceId}`).remove().then(() => {
+            showToast('Device logged out successfully.');
+        }).catch(err => {
+            console.error(err);
+            showToast('Failed to log out device.');
+        });
+    }
+}
+
+function logoutOtherDevices() {
+    const currentId = getDeviceId();
+    db.ref('admin_devices').once('value').then(snapshot => {
+        const devices = snapshot.val();
+        if (!devices) return;
+        
+        let count = 0;
+        Object.keys(devices).forEach(id => {
+            if (id !== currentId) {
+                db.ref(`admin_devices/${id}`).remove();
+                count++;
+            }
+        });
+        
+        if (count > 0) {
+            showToast(`Logged out ${count} other device(s).`);
+        } else {
+            showToast('No other devices to log out.');
+        }
+    });
+}
+
+function updateDevicesUI(devices) {
+    const deviceList = document.getElementById('deviceList');
+    const deviceCountLabel = document.getElementById('deviceCountLabel');
+    const logoutOthersBtn = document.getElementById('logoutOthersBtn');
+    const currentId = getDeviceId();
+    
+    if (!deviceList) return;
+    deviceList.innerHTML = '';
+    
+    if (!devices) {
+        deviceCountLabel.textContent = '1 Device';
+        return;
+    }
+    
+    const deviceArr = Object.values(devices);
+    
+    deviceArr.sort((a, b) => {
+        if (a.id === currentId) return -1;
+        if (b.id === currentId) return 1;
+        if (a.online && !b.online) return -1;
+        if (!a.online && b.online) return 1;
+        return b.lastActive - a.lastActive;
+    });
+    
+    let onlineCount = 0;
+    let otherCount = 0;
+    
+    deviceArr.forEach(dev => {
+        if (dev.online) onlineCount++;
+        if (dev.id !== currentId) otherCount++;
+        
+        const isCurrent = dev.id === currentId;
+        const item = document.createElement('div');
+        item.className = `device-item ${isCurrent ? 'current-device' : ''}`;
+        
+        const isMobile = /Android|iPhone|iPad|iOS/i.test(dev.name);
+        const iconHtml = isMobile 
+            ? `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2"></rect><line x1="12" y1="18" x2="12" y2="18.01"></line></svg>`
+            : `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>`;
+            
+        const statusText = isCurrent 
+            ? 'This device' 
+            : (dev.online ? 'Active now' : getRelativeTime(dev.lastActive));
+            
+        item.innerHTML = `
+            <div class="device-item-info">
+                <div class="device-item-icon">
+                    ${iconHtml}
+                </div>
+                <div class="device-item-details">
+                    <span class="device-item-name" title="${dev.name}">${dev.name}</span>
+                    <span class="device-item-status">
+                        <span class="device-item-status-dot ${dev.online ? 'online' : 'offline'}"></span>
+                        ${statusText}
+                    </span>
+                </div>
+            </div>
+            ${!isCurrent ? `
+                <button class="device-logout-btn" title="Log out this device" onclick="logoutDevice('${dev.id}')">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                        <polyline points="16 17 21 12 16 7"></polyline>
+                        <line x1="21" y1="12" x2="9" y2="12"></line>
+                    </svg>
+                </button>
+            ` : ''}
+        `;
+        deviceList.appendChild(item);
+    });
+    
+    deviceCountLabel.textContent = `${onlineCount} Device${onlineCount > 1 ? 's' : ''} Online`;
+    
+    if (logoutOthersBtn) {
+        if (otherCount > 0) {
+            logoutOthersBtn.style.display = 'block';
+        } else {
+            logoutOthersBtn.style.display = 'none';
+        }
+    }
+}
+
+function getRelativeTime(timestamp) {
+    if (!timestamp) return 'Offline';
+    const diff = Date.now() - timestamp;
+    const mins = Math.floor(diff / 60000);
+    if (mins < 1) return 'Offline (just now)';
+    if (mins < 60) return `Offline ${mins}m ago`;
+    const hrs = Math.floor(mins / 60);
+    if (hrs < 24) return `Offline ${hrs}h ago`;
+    return `Offline`;
+}
+
+function setupDevicesDropdownHandlers() {
+    const deviceMenuBtn = document.getElementById('deviceMenuBtn');
+    const deviceDropdown = document.getElementById('deviceDropdown');
+    const logoutOthersBtn = document.getElementById('logoutOthersBtn');
+    const logoutSelfBtn = document.getElementById('logoutSelfBtn');
+    
+    if (!deviceMenuBtn || !deviceDropdown) return;
+    
+    deviceMenuBtn.onclick = (e) => {
+        e.stopPropagation();
+        deviceDropdown.classList.toggle('hidden');
+        deviceMenuBtn.classList.toggle('active');
+    };
+    
+    if (logoutOthersBtn) {
+        logoutOthersBtn.onclick = (e) => {
+            e.stopPropagation();
+            if (confirm('Are you sure you want to log out all other devices?')) {
+                logoutOtherDevices();
+                deviceDropdown.classList.add('hidden');
+                deviceMenuBtn.classList.remove('active');
+            }
+        };
+    }
+    
+    if (logoutSelfBtn) {
+        logoutSelfBtn.onclick = (e) => {
+            e.stopPropagation();
+            if (confirm('Are you sure you want to log out?')) {
+                logoutCurrentDevice();
+            }
+        };
+    }
+    
+    document.addEventListener('click', (e) => {
+        if (!e.target.closest('#deviceMenuWrap')) {
+            deviceDropdown.classList.add('hidden');
+            deviceMenuBtn.classList.remove('active');
+        }
+    });
+}
+
+// Expose functions globally for HTML click handlers
+window.logoutDevice = logoutDevice;
+window.logoutOtherDevices = logoutOtherDevices;
+window.logoutCurrentDevice = logoutCurrentDevice;
+
+// ═══════════════════════════════════════════════
 //  Init
 // ═══════════════════════════════════════════════
 window.addEventListener('DOMContentLoaded', () => {
-    loadStaticData();
-    loadSettings();
+    checkAuth();
 });
+
