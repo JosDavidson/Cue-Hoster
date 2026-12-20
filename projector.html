@@ -9,16 +9,63 @@
 </head>
 <body>
     <div class="background-display">
+        <img id="bgImage" class="bg-media hidden" alt="">
+        <video id="bgVideo" class="bg-media hidden" autoplay muted loop playsinline></video>
+        <div id="bgDimOverlay" class="bg-dim-overlay"></div>
         <div class="particles" id="particles"></div>
+        <canvas id="eventFxCanvas" class="event-fx-canvas"></canvas>
         <div class="gradient-overlay"></div>
     </div>
     
     <div id="presentationArea" class="presentation-area">
         <div id="slideText" class="slide-text"></div>
+        <div id="slideReference" class="slide-reference hidden"></div>
     </div>
 
-    <div id="defaultOverlay" class="default-overlay">
+    <!-- Corner Countdown Timer (shown while slides continue) -->
+    <div id="countdownCorner" class="countdown-corner hidden">
+        <span class="countdown-corner-label" id="cdCornerLabel">Countdown to 2027</span>
+        <span class="countdown-corner-time" id="cdCornerTime">00:00:00</span>
+    </div>
+
+    <!-- Full Screen Event Countdown / Celebration Overlay -->
+    <div id="countdownFullscreen" class="countdown-fullscreen hidden">
+        <div class="countdown-fs-ring"></div>
+        <div class="countdown-fs-inner">
+            <div class="countdown-fs-label" id="cdFsLabel">புத்தாண்டு வரவேற்பு • Countdown to 2027</div>
+            <div class="countdown-fs-grid" id="cdFsGrid">
+                <div class="cd-unit" id="cdUnitDays">
+                    <span class="cd-num" id="cdDays">00</span>
+                    <span class="cd-cap">DAYS</span>
+                </div>
+                <span class="cd-sep" id="cdSepDays">:</span>
+                <div class="cd-unit" id="cdUnitHours">
+                    <span class="cd-num" id="cdHours">00</span>
+                    <span class="cd-cap">HRS</span>
+                </div>
+                <span class="cd-sep" id="cdSepHours">:</span>
+                <div class="cd-unit">
+                    <span class="cd-num" id="cdMins">00</span>
+                    <span class="cd-cap">MIN</span>
+                </div>
+                <span class="cd-sep">:</span>
+                <div class="cd-unit">
+                    <span class="cd-num" id="cdSecs">00</span>
+                    <span class="cd-cap">SEC</span>
+                </div>
+            </div>
+            <div class="countdown-fs-final hidden" id="cdFsFinal">10</div>
+            <div class="countdown-fs-celebration hidden" id="cdFsCelebration">
+                <div class="celebration-title" id="cdCelebrateTitle">இனிய புத்தாண்டு நல்வாழ்த்துக்கள்!</div>
+                <div class="celebration-sub" id="cdCelebrateSub">2027 • தூய யோவான் ஆலயம்</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="defaultOverlay" class="default-overlay" data-event-theme="none">
+        <div class="event-ambient-glow" id="eventAmbientGlow"></div>
         <div class="church-title-group">
+            <div class="event-star-emblem" aria-hidden="true">✦</div>
             <h4 class="church-subtext1" id="defSub1Txt">தென்னிந்திய திருச்சபை</h4>
             <h3 class="church-subtext2" id="defSub2Txt">திருநெல்வேலி திருமண்டலம்</h3>
             <div class="divider-ornament">

@@ -12,24 +12,101 @@ const firebaseConfig = {
 firebase.initializeApp(firebaseConfig);
 const db = firebase.database();
 
-const slideTextEl = document.getElementById('slideText');
-const defaultOverlayEl = document.getElementById('defaultOverlay');
+const slideTextEl       = document.getElementById('slideText');
+const slideReferenceEl  = document.getElementById('slideReference');
+const defaultOverlayEl  = document.getElementById('defaultOverlay');
+const bgImageEl         = document.getElementById('bgImage');
+const bgVideoEl         = document.getElementById('bgVideo');
+const bgDimOverlayEl    = document.getElementById('bgDimOverlay');
+const eventFxCanvas     = document.getElementById('eventFxCanvas');
+const fxCtx             = eventFxCanvas ? eventFxCanvas.getContext('2d') : null;
 
+// Countdown DOM elements
+const countdownCorner     = document.getElementById('countdownCorner');
+const cdCornerLabel       = document.getElementById('cdCornerLabel');
+const cdCornerTime        = document.getElementById('cdCornerTime');
+const countdownFullscreen = document.getElementById('countdownFullscreen');
+const cdFsLabel           = document.getElementById('cdFsLabel');
+const cdFsGrid            = document.getElementById('cdFsGrid');
+const cdUnitDays          = document.getElementById('cdUnitDays');
+const cdSepDays           = document.getElementById('cdSepDays');
+const cdUnitHours         = document.getElementById('cdUnitHours');
+const cdSepHours          = document.getElementById('cdSepHours');
+const cdDays              = document.getElementById('cdDays');
+const cdHours             = document.getElementById('cdHours');
+const cdMins              = document.getElementById('cdMins');
+const cdSecs              = document.getElementById('cdSecs');
+const cdFsFinal           = document.getElementById('cdFsFinal');
+const cdFsCelebration     = document.getElementById('cdFsCelebration');
+const cdCelebrateTitle    = document.getElementById('cdCelebrateTitle');
+const cdCelebrateSub      = document.getElementById('cdCelebrateSub');
+
+let showTimeoutId = null;
 let clearTimeoutId = null;
+let currentMotionType = null;
+let activeLocalMedia = null;
+let activeEventTheme = 'none';
+let isSlideShowing = false;
+let lastFinalSecond = null;
+let celebrationTriggered = false;
 
-// Listen to Firebase database changes
+let countdownConfig = {
+    enabled: false,
+    targetMs: new Date(new Date().getFullYear() + 1, 0, 1, 0, 0, 0).getTime(),
+    mode: 'corner',
+    title: 'புத்தாண்டு வரவேற்பு • Countdown to 2027',
+    completeTitle: 'இனிய புத்தாண்டு நல்வாழ்த்துக்கள்!',
+    completeSub: '2027 • தூய யோவான் ஆலயம்'
+};
+
+// Optional BroadcastChannel for same-browser local image/video previews from Admin Portal
+if (typeof BroadcastChannel !== 'undefined') {
+    const localMediaChannel = new BroadcastChannel('cue_local_media');
+    localMediaChannel.onmessage = (event) => {
+        const msg = event.data;
+        if (!msg) return;
+        if (msg.type === 'none' || !msg.objectUrl) {
+            activeLocalMedia = null;
+            applyBackgroundMedia({
+                type: 'none',
+                src: '',
+                dim: msg.dim ?? 45,
+                blur: msg.blur ?? 0,
+                loop: msg.loop ?? true,
+                mute: msg.mute ?? true
+            });
+        } else {
+            activeLocalMedia = msg;
+            applyBackgroundMedia({
+                type: msg.type,
+                src: msg.objectUrl,
+                dim: msg.dim ?? 45,
+                blur: msg.blur ?? 0,
+                loop: msg.loop ?? true,
+                mute: msg.mute ?? true
+            });
+        }
+    };
+}
+
+// Listen to Firebase database commands
 db.ref('projectorCommand').on('value', (snapshot) => {
     const data = snapshot.val();
-    if (!data) return; // No data yet
+    if (!data) return;
 
     if (data.action === 'show_slide') {
-        showSlide(data.content);
+        showSlide(data.content, data.reference || '');
     } else if (data.action === 'clear_slide') {
         clearSlide();
     } else if (data.action === 'change_font_size') {
         slideTextEl.style.fontSize = data.size;
     } else if (data.action === 'update_settings') {
         applySettings(data);
+    } else if (data.action === 'trigger_fx') {
+        // Ignore stale FX commands when reloading projector later
+        if (!data.timestamp || Date.now() - data.timestamp < 5000) {
+            triggerEventFX(data.fx || 'fireworks');
+        }
     }
 });
 
@@ -41,48 +118,118 @@ db.ref('projectorSettings').on('value', (snapshot) => {
     }
 });
 
-function showSlide(content) {
-    // Hide default text when presenting
+function replayDefaultScreenEntrance() {
+    if (!defaultOverlayEl) return;
+    defaultOverlayEl.classList.remove('fx-entering');
+    void defaultOverlayEl.offsetWidth; // trigger reflow
+    defaultOverlayEl.classList.add('fx-entering');
+}
+
+function showSlide(content, reference = '') {
+    isSlideShowing = true;
     if (defaultOverlayEl) {
         defaultOverlayEl.classList.add('hidden');
     }
 
-    // Fade out first
-    slideTextEl.classList.remove('show');
-    
     if (clearTimeoutId) {
         clearTimeout(clearTimeoutId);
+        clearTimeoutId = null;
+    }
+    if (showTimeoutId) {
+        clearTimeout(showTimeoutId);
+        showTimeoutId = null;
     }
 
-    // Wait for transition to complete, then update and fade in
-    setTimeout(() => {
-        slideTextEl.textContent = content;
+    slideTextEl.classList.remove('show');
+    if (slideReferenceEl) slideReferenceEl.classList.remove('show');
+
+    showTimeoutId = setTimeout(() => {
+        slideTextEl.textContent = content || '';
         slideTextEl.classList.add('show');
-    }, 300); // Must match CSS transition time
+
+        if (slideReferenceEl) {
+            if (reference) {
+                slideReferenceEl.textContent = reference;
+                slideReferenceEl.classList.remove('hidden');
+                slideReferenceEl.classList.add('show');
+            } else {
+                slideReferenceEl.textContent = '';
+                slideReferenceEl.classList.add('hidden');
+            }
+        }
+        showTimeoutId = null;
+    }, 300);
+
+    renderCountdownUI();
 }
 
 function clearSlide() {
+    isSlideShowing = false;
+    if (showTimeoutId) {
+        clearTimeout(showTimeoutId);
+        showTimeoutId = null;
+    }
+    if (clearTimeoutId) {
+        clearTimeout(clearTimeoutId);
+        clearTimeoutId = null;
+    }
+
     slideTextEl.classList.remove('show');
-    
+    if (slideReferenceEl) slideReferenceEl.classList.remove('show');
+
     clearTimeoutId = setTimeout(() => {
         slideTextEl.textContent = '';
-        // Re-show default text
-        if (defaultOverlayEl) {
-            defaultOverlayEl.classList.remove('hidden');
+        if (slideReferenceEl) {
+            slideReferenceEl.textContent = '';
+            slideReferenceEl.classList.add('hidden');
         }
+        if (defaultOverlayEl && !(countdownConfig.enabled && countdownConfig.mode === 'fullscreen')) {
+            defaultOverlayEl.classList.remove('hidden');
+            if (activeEventTheme !== 'none') replayDefaultScreenEntrance();
+        }
+        clearTimeoutId = null;
     }, 500);
+
+    renderCountdownUI();
 }
 
-// Ensure the page takes full size
-window.addEventListener('resize', () => {
-    // We could adjust font sizes here based on aspect ratio if needed
-});
+function applyBackgroundMedia({ type = 'none', src = '', dim = 45, blur = 0, loop = true, mute = true }) {
+    const isMediaActive = type !== 'none' && Boolean(src);
+
+    if (bgImageEl && bgVideoEl) {
+        if (type === 'image' && isMediaActive) {
+            if (bgImageEl.getAttribute('src') !== src) bgImageEl.src = src;
+            bgImageEl.style.filter = blur > 0 ? `blur(${blur}px)` : 'none';
+            bgImageEl.classList.remove('hidden');
+            bgVideoEl.classList.add('hidden');
+            bgVideoEl.pause();
+        } else if (type === 'video' && isMediaActive) {
+            if (bgVideoEl.getAttribute('src') !== src) bgVideoEl.src = src;
+            bgVideoEl.loop = Boolean(loop);
+            bgVideoEl.muted = Boolean(mute);
+            bgVideoEl.style.filter = blur > 0 ? `blur(${blur}px)` : 'none';
+            bgVideoEl.classList.remove('hidden');
+            bgVideoEl.play().catch(() => { /* ignore autoplay restrictions */ });
+            bgImageEl.classList.add('hidden');
+        } else {
+            bgImageEl.classList.add('hidden');
+            bgVideoEl.classList.add('hidden');
+            bgVideoEl.pause();
+        }
+    }
+
+    if (bgDimOverlayEl) {
+        bgDimOverlayEl.style.background = isMediaActive
+            ? `rgba(0, 0, 0, ${Math.min(90, Math.max(0, Number(dim) || 0)) / 100})`
+            : 'rgba(0, 0, 0, 0)';
+    }
+}
 
 function applySettings(settings) {
-    if (settings.motionType) {
+    if (settings.motionType && settings.motionType !== currentMotionType) {
         updateBackgroundMotion(settings.motionType);
     }
-    
+
     if (settings.bgGradientStart && settings.bgGradientEnd) {
         const bgDisplay = document.querySelector('.background-display');
         if (bgDisplay) {
@@ -90,13 +237,21 @@ function applySettings(settings) {
         }
     }
 
+    if (settings.fontSize) {
+        slideTextEl.style.fontSize = settings.fontSize;
+    }
+
+    if (settings.textAlign) {
+        slideTextEl.style.textAlign = settings.textAlign;
+    }
+
     if (settings.textColor) {
         slideTextEl.style.background = 'none';
         slideTextEl.style.webkitBackgroundClip = 'initial';
         slideTextEl.style.color = settings.textColor;
-        
+
         const mainTitle = document.getElementById('defMainTxt');
-        if (mainTitle) {
+        if (mainTitle && (!settings.eventTheme || settings.eventTheme === 'none' || settings.eventTheme === 'special')) {
             mainTitle.style.background = 'none';
             mainTitle.style.webkitBackgroundClip = 'initial';
             mainTitle.style.color = settings.textColor;
@@ -109,36 +264,405 @@ function applySettings(settings) {
     if (document.getElementById('defLocTxt')) document.getElementById('defLocTxt').textContent = settings.defLoc || '';
 
     if (settings.textAnimation) {
-        // Preserve current display state
         const isShowing = slideTextEl.classList.contains('show');
         slideTextEl.className = 'slide-text ' + settings.textAnimation;
-        if (isShowing) {
-            slideTextEl.classList.add('show');
+        if (isShowing) slideTextEl.classList.add('show');
+    }
+
+    // Event Theme & Special Graphical Animations
+    if (settings.eventTheme !== undefined) {
+        const prevTheme = activeEventTheme;
+        activeEventTheme = settings.eventTheme || 'none';
+        if (defaultOverlayEl) {
+            defaultOverlayEl.setAttribute('data-event-theme', activeEventTheme);
+            if (activeEventTheme === 'christmas' || activeEventTheme === 'newyear') {
+                const mainTitle = document.getElementById('defMainTxt');
+                if (mainTitle) {
+                    mainTitle.style.background = '';
+                    mainTitle.style.webkitBackgroundClip = '';
+                    mainTitle.style.color = '';
+                }
+            }
+            if (prevTheme !== activeEventTheme && activeEventTheme !== 'none') {
+                replayDefaultScreenEntrance();
+            }
+        }
+    }
+
+    // Countdown Configuration
+    if (settings.countdownEnabled !== undefined) {
+        countdownConfig.enabled = Boolean(settings.countdownEnabled);
+    }
+    if (settings.countdownTargetMs) {
+        const newTarget = Number(settings.countdownTargetMs);
+        if (newTarget !== countdownConfig.targetMs) {
+            countdownConfig.targetMs = newTarget;
+            celebrationTriggered = false;
+            lastFinalSecond = null;
+        }
+    }
+    if (settings.countdownMode) countdownConfig.mode = settings.countdownMode;
+    if (settings.countdownTitle !== undefined) countdownConfig.title = settings.countdownTitle;
+    if (settings.countdownCompleteTitle !== undefined) countdownConfig.completeTitle = settings.countdownCompleteTitle;
+    if (settings.countdownCompleteSub !== undefined) countdownConfig.completeSub = settings.countdownCompleteSub;
+
+    renderCountdownUI();
+
+    if (!activeLocalMedia) {
+        applyBackgroundMedia({
+            type: settings.bgMediaType || 'none',
+            src: settings.bgMediaUrl || '',
+            dim: settings.bgMediaDim ?? 45,
+            blur: settings.bgMediaBlur ?? 0,
+            loop: settings.bgVideoLoop ?? true,
+            mute: settings.bgVideoMute ?? true
+        });
+    } else {
+        applyBackgroundMedia({
+            type: activeLocalMedia.type,
+            src: activeLocalMedia.objectUrl,
+            dim: settings.bgMediaDim ?? activeLocalMedia.dim ?? 45,
+            blur: settings.bgMediaBlur ?? activeLocalMedia.blur ?? 0,
+            loop: settings.bgVideoLoop ?? activeLocalMedia.loop ?? true,
+            mute: settings.bgVideoMute ?? activeLocalMedia.mute ?? true
+        });
+    }
+}
+
+// ═══════════════════════════════════════════════
+//  Countdown Renderer
+// ═══════════════════════════════════════════════
+function renderCountdownUI() {
+    if (!countdownCorner || !countdownFullscreen) return;
+
+    if (!countdownConfig.enabled) {
+        countdownCorner.classList.add('hidden');
+        countdownFullscreen.classList.add('hidden');
+        if (!isSlideShowing && defaultOverlayEl) {
+            defaultOverlayEl.classList.remove('hidden');
+        }
+        return;
+    }
+
+    const remainingMs = countdownConfig.targetMs - Date.now();
+    const isDone = remainingMs <= 0;
+    const totalSec = Math.max(0, Math.floor(remainingMs / 1000));
+    const days = Math.floor(totalSec / 86400);
+    const hrs = Math.floor((totalSec % 86400) / 3600);
+    const mins = Math.floor((totalSec % 3600) / 60);
+    const secs = totalSec % 60;
+    const pad = n => String(n).padStart(2, '0');
+
+    const compactStr = isDone
+        ? '00:00'
+        : (days > 0 ? `${days}d ${pad(hrs)}:${pad(mins)}:${pad(secs)}` : (hrs > 0 ? `${pad(hrs)}:${pad(mins)}:${pad(secs)}` : `${pad(mins)}:${pad(secs)}`));
+
+    if (isDone && !celebrationTriggered) {
+        celebrationTriggered = true;
+        triggerEventFX('fireworks_grand');
+    }
+
+    if (countdownConfig.mode === 'fullscreen') {
+        countdownCorner.classList.add('hidden');
+        countdownFullscreen.classList.remove('hidden');
+        if (defaultOverlayEl) defaultOverlayEl.classList.add('hidden');
+
+        if (cdFsLabel) {
+            cdFsLabel.textContent = isDone ? '' : (countdownConfig.title || 'Countdown');
+            cdFsLabel.classList.toggle('hidden', isDone);
+        }
+
+        if (isDone) {
+            cdFsGrid?.classList.add('hidden');
+            cdFsFinal?.classList.add('hidden');
+            cdFsCelebration?.classList.remove('hidden');
+            if (cdCelebrateTitle) cdCelebrateTitle.textContent = countdownConfig.completeTitle || 'Happy New Year!';
+            if (cdCelebrateSub) cdCelebrateSub.textContent = countdownConfig.completeSub || '';
+        } else if (totalSec <= 10 && totalSec > 0) {
+            cdFsGrid?.classList.add('hidden');
+            cdFsCelebration?.classList.add('hidden');
+            if (cdFsFinal) {
+                cdFsFinal.classList.remove('hidden');
+                if (lastFinalSecond !== totalSec) {
+                    lastFinalSecond = totalSec;
+                    cdFsFinal.textContent = String(totalSec);
+                    cdFsFinal.style.animation = 'none';
+                    void cdFsFinal.offsetWidth;
+                    cdFsFinal.style.animation = '';
+                    spawnSparkBurst(eventFxCanvas.width * 0.5, eventFxCanvas.height * 0.5, 18, '#fbbf24');
+                }
+            }
+        } else {
+            cdFsFinal?.classList.add('hidden');
+            cdFsCelebration?.classList.add('hidden');
+            cdFsGrid?.classList.remove('hidden');
+
+            const showDays = days > 0;
+            const showHours = showDays || hrs > 0;
+            cdUnitDays?.classList.toggle('hidden', !showDays);
+            cdSepDays?.classList.toggle('hidden', !showDays);
+            cdUnitHours?.classList.toggle('hidden', !showHours);
+            cdSepHours?.classList.toggle('hidden', !showHours);
+
+            if (cdDays) cdDays.textContent = pad(days);
+            if (cdHours) cdHours.textContent = pad(hrs);
+            if (cdMins) cdMins.textContent = pad(mins);
+            if (cdSecs) cdSecs.textContent = pad(secs);
+        }
+    } else {
+        // Corner pill mode
+        countdownFullscreen.classList.add('hidden');
+        countdownCorner.classList.remove('hidden');
+        if (!isSlideShowing && defaultOverlayEl) defaultOverlayEl.classList.remove('hidden');
+        if (cdCornerLabel) cdCornerLabel.textContent = isDone ? (countdownConfig.completeTitle || 'Celebration!') : (countdownConfig.title || 'Countdown');
+        if (cdCornerTime) cdCornerTime.textContent = isDone ? '🎉' : compactStr;
+    }
+}
+
+setInterval(renderCountdownUI, 500);
+
+// ═══════════════════════════════════════════════
+//  GPU-Light Canvas Event Animations (Fireworks, Christmas Star, Sparkles)
+// ═══════════════════════════════════════════════
+let fxParticles = [];
+let fxFrameId = null;
+let grandFxTimer = null;
+
+function resizeFxCanvas() {
+    if (!eventFxCanvas) return;
+    eventFxCanvas.width = window.innerWidth;
+    eventFxCanvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resizeFxCanvas);
+resizeFxCanvas();
+
+const FIREWORK_PALETTES = [
+    ['#fbbf24', '#fef08a', '#f59e0b', '#ffffff'],
+    ['#60a5fa', '#e0f2fe', '#a78bfa', '#fbbf24'],
+    ['#34d399', '#fef08a', '#fb7185', '#ffffff']
+];
+
+function spawnFirework(x, y, count = 56) {
+    if (!eventFxCanvas) return;
+    const palette = FIREWORK_PALETTES[Math.floor(Math.random() * FIREWORK_PALETTES.length)];
+    for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.2;
+        const speed = 1.6 + Math.random() * 5.2;
+        fxParticles.push({
+            x,
+            y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            radius: 1.8 + Math.random() * 2.8,
+            color: palette[Math.floor(Math.random() * palette.length)],
+            alpha: 1,
+            decay: 0.01 + Math.random() * 0.012,
+            gravity: 0.06,
+            shape: 'dot'
+        });
+    }
+    ensureFxLoop();
+}
+
+function spawnSparkBurst(x, y, count = 36, color = '#fde68a') {
+    if (!eventFxCanvas) return;
+    for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 0.8 + Math.random() * 4.2;
+        fxParticles.push({
+            x,
+            y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 1.2,
+            radius: 2 + Math.random() * 3.5,
+            color,
+            alpha: 1,
+            decay: 0.008 + Math.random() * 0.01,
+            gravity: 0.025,
+            shape: 'star'
+        });
+    }
+    ensureFxLoop();
+}
+
+function spawnAmbientThemeParticle() {
+    if (!eventFxCanvas || fxParticles.length > 220) return;
+    if (activeEventTheme === 'christmas') {
+        const isGold = Math.random() < 0.45;
+        fxParticles.push({
+            x: Math.random() * eventFxCanvas.width,
+            y: -10,
+            vx: (Math.random() - 0.5) * 0.7,
+            vy: 0.8 + Math.random() * 1.4,
+            radius: isGold ? (2.5 + Math.random() * 3.2) : (2 + Math.random() * 2.8),
+            color: isGold ? '#fde68a' : '#f8fafc',
+            alpha: 0.85,
+            decay: 0.0018,
+            gravity: 0,
+            shape: isGold ? 'star' : 'dot'
+        });
+        ensureFxLoop();
+    } else if (activeEventTheme === 'newyear') {
+        if (Math.random() < 0.035) {
+            spawnFirework(
+                eventFxCanvas.width * (0.15 + Math.random() * 0.7),
+                eventFxCanvas.height * (0.16 + Math.random() * 0.38),
+                42
+            );
+        } else if (Math.random() < 0.4) {
+            fxParticles.push({
+                x: Math.random() * eventFxCanvas.width,
+                y: eventFxCanvas.height + 10,
+                vx: (Math.random() - 0.5) * 0.5,
+                vy: -(0.7 + Math.random() * 1.2),
+                radius: 2 + Math.random() * 2.8,
+                color: Math.random() < 0.7 ? '#fbbf24' : '#fef9c3',
+                alpha: 0.8,
+                decay: 0.003,
+                gravity: 0,
+                shape: 'star'
+            });
+            ensureFxLoop();
+        }
+    } else if (activeEventTheme === 'special') {
+        if (Math.random() < 0.32) {
+            fxParticles.push({
+                x: Math.random() * eventFxCanvas.width,
+                y: eventFxCanvas.height + 10,
+                vx: (Math.random() - 0.5) * 0.4,
+                vy: -(0.6 + Math.random() * 1.1),
+                radius: 2 + Math.random() * 2.6,
+                color: '#fde68a',
+                alpha: 0.78,
+                decay: 0.0035,
+                gravity: 0,
+                shape: 'star'
+            });
+            ensureFxLoop();
         }
     }
 }
 
+setInterval(spawnAmbientThemeParticle, 220);
+
+function triggerEventFX(fxType) {
+    if (!eventFxCanvas) return;
+    const w = eventFxCanvas.width;
+    const h = eventFxCanvas.height;
+
+    if (fxType === 'fireworks_grand') {
+        if (grandFxTimer) clearInterval(grandFxTimer);
+        spawnFirework(w * 0.28, h * 0.3, 64);
+        spawnFirework(w * 0.72, h * 0.28, 64);
+        setTimeout(() => spawnFirework(w * 0.5, h * 0.22, 80), 320);
+
+        let rounds = 0;
+        grandFxTimer = setInterval(() => {
+            rounds++;
+            spawnFirework(w * (0.15 + Math.random() * 0.7), h * (0.16 + Math.random() * 0.4), 56);
+            if (rounds >= 14) {
+                clearInterval(grandFxTimer);
+                grandFxTimer = null;
+            }
+        }, 700);
+    } else if (fxType === 'fireworks') {
+        spawnFirework(w * 0.25, h * 0.32, 54);
+        setTimeout(() => spawnFirework(w * 0.75, h * 0.28, 54), 250);
+        setTimeout(() => spawnFirework(w * 0.5, h * 0.24, 68), 520);
+    } else if (fxType === 'christmas_glow') {
+        spawnSparkBurst(w * 0.5, h * 0.22, 48, '#fef08a');
+        setTimeout(() => spawnSparkBurst(w * 0.32, h * 0.48, 28, '#34d399'), 200);
+        setTimeout(() => spawnSparkBurst(w * 0.68, h * 0.48, 28, '#fb7185'), 360);
+    } else {
+        spawnSparkBurst(w * 0.5, h * 0.45, 52, '#fde68a');
+    }
+
+    if (!isSlideShowing && defaultOverlayEl && activeEventTheme !== 'none') {
+        replayDefaultScreenEntrance();
+    }
+}
+
+function drawStar(ctx, x, y, r) {
+    ctx.beginPath();
+    ctx.moveTo(x, y - r);
+    ctx.lineTo(x + r * 0.32, y - r * 0.32);
+    ctx.lineTo(x + r, y);
+    ctx.lineTo(x + r * 0.32, y + r * 0.32);
+    ctx.lineTo(x, y + r);
+    ctx.lineTo(x - r * 0.32, y + r * 0.32);
+    ctx.lineTo(x - r, y);
+    ctx.lineTo(x - r * 0.32, y - r * 0.32);
+    ctx.closePath();
+    ctx.fill();
+}
+
+function ensureFxLoop() {
+    if (fxFrameId !== null || !fxCtx) return;
+    fxFrameId = requestAnimationFrame(stepFxLoop);
+}
+
+function stepFxLoop() {
+    if (!fxCtx || !eventFxCanvas) {
+        fxFrameId = null;
+        return;
+    }
+
+    fxCtx.clearRect(0, 0, eventFxCanvas.width, eventFxCanvas.height);
+
+    for (let i = fxParticles.length - 1; i >= 0; i--) {
+        const p = fxParticles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += p.gravity;
+        p.vx *= 0.99;
+        p.alpha -= p.decay;
+
+        if (p.alpha <= 0 || p.y > eventFxCanvas.height + 40) {
+            fxParticles.splice(i, 1);
+            continue;
+        }
+
+        fxCtx.globalAlpha = Math.max(0, Math.min(1, p.alpha));
+        fxCtx.fillStyle = p.color;
+        if (p.shape === 'star') {
+            drawStar(fxCtx, p.x, p.y, p.radius * 1.45);
+        } else {
+            fxCtx.beginPath();
+            fxCtx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+            fxCtx.fill();
+        }
+    }
+    fxCtx.globalAlpha = 1;
+
+    if (fxParticles.length > 0) {
+        fxFrameId = requestAnimationFrame(stepFxLoop);
+    } else {
+        fxFrameId = null;
+    }
+}
+
+// ═══════════════════════════════════════════════
+//  Standard Background Motion Particles
+// ═══════════════════════════════════════════════
 function updateBackgroundMotion(type) {
     const particlesContainer = document.getElementById('particles');
     if (!particlesContainer) return;
-    
+
+    currentMotionType = type;
     particlesContainer.innerHTML = '';
-    
-    if (type === 'none') {
-        return;
-    }
-    
+
+    if (type === 'none') return;
+
     const count = type === 'snow' ? 120 : (type === 'bubbles' ? 40 : 80);
-    
+
     for (let i = 0; i < count; i++) {
         const particle = document.createElement('div');
         particle.style.position = 'absolute';
         particle.style.borderRadius = '50%';
-        
-        // Random sway value for organic CSS movement
+
         const swayAmount = (Math.random() * 40 - 20) + 'vw';
         particle.style.setProperty('--sway', swayAmount);
-        
+
         if (type === 'snow') {
             const size = Math.random() * 4 + 2;
             particle.style.width = size + 'px';
@@ -149,10 +673,8 @@ function updateBackgroundMotion(type) {
             particle.style.left = Math.random() * 100 + '%';
             particle.style.opacity = Math.random() * 0.6 + 0.2;
             if (size > 4) particle.style.filter = 'blur(1px)';
-            
             particle.style.animation = `snow-fall ${Math.random() * 12 + 6}s infinite ease-in-out`;
-            particle.style.animationDelay = `-${Math.random() * 10}s`; // start immediately
-            
+            particle.style.animationDelay = `-${Math.random() * 10}s`;
         } else if (type === 'bubbles') {
             const size = Math.random() * 30 + 10;
             particle.style.width = size + 'px';
@@ -161,14 +683,11 @@ function updateBackgroundMotion(type) {
             particle.style.border = '1px solid rgba(255, 255, 255, 0.4)';
             particle.style.boxShadow = 'inset 0 0 10px rgba(255,255,255,0.2), 0 0 10px rgba(255,255,255,0.1)';
             particle.style.backdropFilter = 'blur(2px)';
-            
             particle.style.bottom = '-40px';
             particle.style.left = Math.random() * 100 + '%';
             particle.style.opacity = Math.random() * 0.5 + 0.1;
-            
             particle.style.animation = `bubble-rise ${Math.random() * 18 + 8}s infinite ease-in-out`;
             particle.style.animationDelay = `-${Math.random() * 15}s`;
-            
         } else if (type === 'float-down') {
             const size = Math.random() * 5 + 1.5;
             particle.style.width = size + 'px';
@@ -178,12 +697,9 @@ function updateBackgroundMotion(type) {
             particle.style.top = '-20px';
             particle.style.left = Math.random() * 100 + '%';
             particle.style.opacity = Math.random() * 0.7 + 0.3;
-            
             particle.style.animation = `float-down ${Math.random() * 25 + 10}s infinite ease-in-out`;
             particle.style.animationDelay = `-${Math.random() * 20}s`;
-            
         } else {
-            // float-up
             const size = Math.random() * 5 + 1.5;
             particle.style.width = size + 'px';
             particle.style.height = size + 'px';
@@ -192,16 +708,14 @@ function updateBackgroundMotion(type) {
             particle.style.bottom = '-20px';
             particle.style.left = Math.random() * 100 + '%';
             particle.style.opacity = Math.random() * 0.7 + 0.3;
-            
             particle.style.animation = `float-up ${Math.random() * 25 + 10}s infinite ease-in-out`;
             particle.style.animationDelay = `-${Math.random() * 20}s`;
         }
-        
+
         particlesContainer.appendChild(particle);
     }
 }
 
-// Add keyframes dynamically
 const styleInit = document.createElement('style');
 styleInit.innerHTML = `
 @keyframes float-up {
@@ -231,5 +745,4 @@ styleInit.innerHTML = `
 `;
 document.head.appendChild(styleInit);
 
-// Set a default
 updateBackgroundMotion('float-up');

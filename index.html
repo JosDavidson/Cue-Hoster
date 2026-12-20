@@ -12,50 +12,238 @@
 </head>
 
 <body>
-    <div class="app-container">
+    <div class="app-container view-sidebar" id="appContainer">
 
         <!-- ═══════════════ LEFT SIDEBAR ═══════════════ -->
-        <aside class="sidebar">
-            <div class="search-container">
-                <div class="search-box">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <circle cx="11" cy="11" r="8"></circle>
-                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-                    </svg>
-                    <input type="text" id="searchInput" placeholder="Search pages...">
-                </div>
-                <button id="addManualTextBtn" class="icon-action-btn" title="Add New Text Manually">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                        stroke-width="2.5">
-                        <line x1="12" y1="5" x2="12" y2="19"></line>
-                        <line x1="5" y1="12" x2="19" y2="12"></line>
-                    </svg>
-                </button>
-                <button id="addFolderBtn" class="icon-action-btn" title="Create New Folder"
-                    style="background: var(--accent-light); border-color: var(--border-accent);">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                        stroke-width="2.5">
+        <aside class="sidebar" id="sidebar">
+
+            <!-- Sidebar Mode Tabs: Library | Bible | Lyrics -->
+            <div class="sidebar-tabs" role="tablist" aria-label="Content Sources">
+                <button class="sidebar-tab active" data-tab="library" role="tab" aria-selected="true"
+                    id="tabBtnLibrary" title="Saved Pages & Folders">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
-                        <line x1="12" y1="11" x2="12" y2="17"></line>
-                        <line x1="9" y1="14" x2="15" y2="14"></line>
                     </svg>
+                    <span>Library</span>
+                </button>
+                <button class="sidebar-tab" data-tab="bible" role="tab" aria-selected="false"
+                    id="tabBtnBible" title="Bible Verse Search">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+                        <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+                        <line x1="12" y1="6" x2="12" y2="12"></line>
+                        <line x1="9" y1="9" x2="15" y2="9"></line>
+                    </svg>
+                    <span>Bible</span>
+                </button>
+                <button class="sidebar-tab" data-tab="lyrics" role="tab" aria-selected="false"
+                    id="tabBtnLyrics" title="Tamil Song Lyrics Search">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M9 18V5l12-2v13"></path>
+                        <circle cx="6" cy="18" r="3"></circle>
+                        <circle cx="18" cy="16" r="3"></circle>
+                    </svg>
+                    <span>Lyrics</span>
                 </button>
             </div>
-            <div class="sidebar-actions">
-                <button id="searchOnlineBtn" class="online-search-btn">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <circle cx="11" cy="11" r="8"></circle>
-                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-                    </svg>
-                    Search Online Lyrics
-                </button>
+
+            <!-- ── TAB 1: Library (Pages & Folders) ── -->
+            <div class="sidebar-panel" id="tabPanelLibrary" role="tabpanel">
+                <div class="search-container">
+                    <div class="search-box">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <circle cx="11" cy="11" r="8"></circle>
+                            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                        </svg>
+                        <input type="text" id="searchInput" placeholder="Search pages or slides...">
+                        <button id="clearSearchBtn" class="search-clear-btn hidden" title="Clear search"
+                            aria-label="Clear search">&times;</button>
+                    </div>
+                    <button id="addManualTextBtn" class="icon-action-btn" title="Add New Text Manually"
+                        aria-label="Add New Text Manually">
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2.5">
+                            <line x1="12" y1="5" x2="12" y2="19"></line>
+                            <line x1="5" y1="12" x2="19" y2="12"></line>
+                        </svg>
+                    </button>
+                    <button id="addFolderBtn" class="icon-action-btn icon-action-btn--folder" title="Create New Folder"
+                        aria-label="Create New Folder">
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2.2">
+                            <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+                            <line x1="12" y1="11" x2="12" y2="17"></line>
+                            <line x1="9" y1="14" x2="15" y2="14"></line>
+                        </svg>
+                    </button>
+                </div>
+
+                <div class="page-list-container">
+                    <ul id="pageList" class="page-list">
+                        <!-- Pages populated by JS -->
+                    </ul>
+                </div>
             </div>
-            <div class="page-list-container">
-                <ul id="pageList" class="page-list">
-                    <!-- Pages populated by JS -->
-                </ul>
+
+            <!-- ── TAB 2: Bible Verse Search (Ready for DB/API) ── -->
+            <div class="sidebar-panel hidden" id="tabPanelBible" role="tabpanel">
+                <div class="sidebar-tool-section">
+                    <div class="tool-header-row">
+                        <span class="tool-section-label">Bible Verse</span>
+                        <span class="status-pill status-pill--live">TBSI Live</span>
+                    </div>
+
+                    <div class="tool-field">
+                        <label for="bibleTranslation" class="tool-label">Translation</label>
+                        <select id="bibleTranslation" class="sidebar-select">
+                            <option value="ta">தமிழ் O.V. BSI (TBSI)</option>
+                            <option value="tamovr">தமிழ் O.V. Revised (TAMOVR)</option>
+                            <option value="en">English (KJV)</option>
+                            <option value="both">Bilingual (தமிழ் O.V. BSI + KJV)</option>
+                        </select>
+                    </div>
+
+                    <div class="search-box">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <circle cx="11" cy="11" r="8"></circle>
+                            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                        </svg>
+                        <input type="text" id="bibleSearchInput"
+                            placeholder="Ref or word (e.g. யோவான் 3:16, சமாதானம்)">
+                    </div>
+
+                    <div class="bible-picker-grid">
+                        <div class="tool-field bible-book-field">
+                            <label for="bibleBookSelect" class="tool-label">Book</label>
+                            <select id="bibleBookSelect" class="sidebar-select">
+                                <!-- 66 books populated by JS -->
+                            </select>
+                        </div>
+                        <div class="tool-field">
+                            <label for="bibleChapterInput" class="tool-label">Ch</label>
+                            <input type="number" id="bibleChapterInput" class="sidebar-input" min="1" max="150"
+                                value="3" placeholder="Ch">
+                        </div>
+                        <div class="tool-field">
+                            <label for="bibleVerseInput" class="tool-label">Verse</label>
+                            <input type="text" id="bibleVerseInput" class="sidebar-input" value="16"
+                                placeholder="16 / 1-5">
+                        </div>
+                    </div>
+
+                    <div class="tool-action-row">
+                        <button id="bibleSearchBtn" class="tool-primary-btn">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2.2">
+                                <circle cx="11" cy="11" r="8"></circle>
+                                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                            </svg>
+                            Find Verse
+                        </button>
+                        <button id="bibleLoadChapterBtn" class="tool-secondary-btn tool-secondary-btn--compact"
+                            title="Load entire chapter">Chapter</button>
+                    </div>
+                    <div class="tool-meta-note">
+                        Source: bolls.life (Tamil O.V. BSI / TBSI &amp; KJV) · Leave Verse blank for full chapter
+                    </div>
+                </div>
+
+                <div class="sidebar-tool-scroll">
+                    <div id="bibleVerseResults" class="bible-results-area">
+                        <div class="tool-ready-card">
+                            <div class="tool-ready-icon">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="1.8">
+                                    <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+                                    <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+                                </svg>
+                            </div>
+                            <div class="tool-ready-title">Tamil O.V. BSI Ready</div>
+                            <p class="tool-ready-text">
+                                Search a reference like <strong>John 3:16</strong>, <strong>சங்.23:1-6</strong>, or a
+                                Tamil/English keyword — or pick a Book, Chapter, and Verse above.
+                            </p>
+                        </div>
+                    </div>
+
+                    <details class="quick-verse-details">
+                        <summary>Manual Quick Display (Offline Paste)</summary>
+                        <div class="quick-verse-composer">
+                            <div class="tool-header-row">
+                                <span class="tool-section-label">Quick Display</span>
+                                <span id="bibleComputedRef" class="tool-ref-chip">யோவான் 3:16</span>
+                            </div>
+                            <textarea id="bibleQuickText" class="sidebar-textarea" rows="3"
+                                placeholder="Paste or type verse text manually..."></textarea>
+                            <div class="tool-action-row">
+                                <button id="bibleStageBtn" class="tool-secondary-btn">Preview</button>
+                                <button id="bibleGoLiveBtn" class="tool-live-btn">Go Live</button>
+                            </div>
+                            <button id="bibleSaveBtn" class="tool-ghost-btn">+ Save Verse to Library</button>
+                        </div>
+                    </details>
+                </div>
             </div>
+
+            <!-- ── TAB 3: Tamil Song Lyrics Search ── -->
+            <div class="sidebar-panel hidden" id="tabPanelLyrics" role="tabpanel">
+                <div class="sidebar-tool-section">
+                    <div class="tool-header-row">
+                        <span class="tool-section-label">Tamil Song Lyrics</span>
+                        <button id="searchOnlineBtn" class="tool-link-btn" title="Open in larger window">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2">
+                                <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                                <polyline points="15 3 21 3 21 9"></polyline>
+                                <line x1="10" y1="14" x2="21" y2="3"></line>
+                            </svg>
+                            Expand
+                        </button>
+                    </div>
+
+                    <div class="lyrics-search-row">
+                        <div class="search-box">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2">
+                                <circle cx="11" cy="11" r="8"></circle>
+                                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                            </svg>
+                            <input type="text" id="lyricsSearchInput"
+                                placeholder="Song name (Tamil or English)...">
+                        </div>
+                        <button id="lyricsSearchBtn" class="tool-primary-btn tool-primary-btn--compact">Search</button>
+                    </div>
+
+                    <div class="tool-meta-note">
+                        Source: tamilchristiansongs.in · Click a song to load stanzas directly
+                    </div>
+                </div>
+
+                <div class="sidebar-tool-scroll">
+                    <div id="lyricsSearchResults" class="lyrics-results-area">
+                        <div class="tool-ready-card">
+                            <div class="tool-ready-icon">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="1.8">
+                                    <path d="M9 18V5l12-2v13"></path>
+                                    <circle cx="6" cy="18" r="3"></circle>
+                                    <circle cx="18" cy="16" r="3"></circle>
+                                </svg>
+                            </div>
+                            <div class="tool-ready-title">Search Tamil Songs</div>
+                            <p class="tool-ready-text">
+                                Find lyrics and load them straight into the slide stage to project live, or save them
+                                into any folder for later.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
         </aside>
+
+        <!-- Resizable Splitter (Desktop Only) -->
+        <div class="sidebar-resizer" id="sidebarResizer" title="Drag to resize sidebar" aria-hidden="true"></div>
 
         <!-- ═══════════════ MAIN CONTENT ═══════════════ -->
         <section class="main-content">
@@ -64,13 +252,55 @@
             <header class="admin-header-bar">
                 <div class="admin-header-left">
                     <span class="admin-badge">ADMIN</span>
-                    <!-- <h1 class="admin-header-title">Cue Control Center</h1> -->
+                    <span id="activeContextPill" class="context-pill">Library</span>
+                    <span class="sync-indicator" id="syncIndicator" title="Real-time Firebase sync">
+                        <span class="sync-dot"></span>
+                        <span id="syncLabel">Synced</span>
+                    </span>
+                    <button id="headerCountdownPill" class="countdown-header-pill hidden"
+                        title="Open Events &amp; Countdown panel">
+                        <span class="countdown-pill-dot"></span>
+                        <span id="headerCountdownText">--:--:--</span>
+                    </button>
                 </div>
                 <div class="admin-header-right">
+                    <!-- Quick Background Indicator Button -->
+                    <button id="quickBgBtn" class="header-chip-btn" title="Background image, video &amp; color settings">
+                        <span class="bg-indicator-dot" id="quickBgDot"></span>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2">
+                            <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+                            <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                            <polyline points="21 15 16 10 5 21"></polyline>
+                        </svg>
+                        <span id="quickBgLabel">Gradient</span>
+                    </button>
+
+                    <!-- Keyboard Shortcuts Popover -->
+                    <div class="shortcuts-wrap" id="shortcutsWrap">
+                        <button id="shortcutsBtn" class="header-icon-btn" title="Keyboard shortcuts"
+                            aria-label="Keyboard shortcuts">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2">
+                                <circle cx="12" cy="12" r="10"></circle>
+                                <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+                                <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                            </svg>
+                        </button>
+                        <div id="shortcutsPopover" class="shortcuts-popover hidden">
+                            <div class="device-dropdown-header">Keyboard Shortcuts</div>
+                            <div class="shortcut-row"><kbd>←</kbd> / <kbd>↑</kbd><span>Previous slide &amp; go live</span></div>
+                            <div class="shortcut-row"><kbd>→</kbd> / <kbd>↓</kbd><span>Next slide &amp; go live</span></div>
+                            <div class="shortcut-row"><kbd>Dbl-click</kbd><span>Send slide straight live</span></div>
+                            <div class="shortcut-row"><kbd>Esc</kbd><span>Close active popup/modal</span></div>
+                        </div>
+                    </div>
+
+                    <!-- Device Menu -->
                     <div class="device-menu-wrap" id="deviceMenuWrap">
                         <button id="deviceMenuBtn" class="device-menu-btn">
                             <span class="device-status-dot"></span>
-                            <svg class="device-icon" width="16" height="16" viewBox="0 0 24 24" fill="none"
+                            <svg class="device-icon" width="15" height="15" viewBox="0 0 24 24" fill="none"
                                 stroke="currentColor" stroke-width="2">
                                 <rect x="2" y="3" width="20" height="14" rx="2"></rect>
                                 <line x1="8" y1="21" x2="16" y2="21"></line>
@@ -96,65 +326,141 @@
                 </div>
             </header>
 
-            <!-- Top Section: Preview Panels & Controls -->
-            <div class="top-section">
+            <!-- Top Section: Docked Preview Panels & Controls -->
+            <div class="top-section" id="topSection">
                 <!-- Dual Preview Panels -->
                 <div class="dual-preview-section">
-                    <!-- Preview Panel -->
+                    <!-- Preview / Staged Panel -->
                     <div class="preview-panel-wrap">
-                        <div class="preview-box preview-box--staged">
-                            <div id="stagedPreviewContent" class="preview-content">
-                                <em>Preview panel</em>
+                        <div class="preview-meta-row">
+                            <span class="preview-badge preview-badge--staged">
+                                <span class="badge-dot"></span>Preview
+                            </span>
+                            <span id="stagedRefLabel" class="preview-ref-meta"></span>
+                        </div>
+                        <div class="preview-box preview-box--staged" id="stagedPreviewBox">
+                            <img id="stagedBgImg" class="preview-bg-media hidden" alt="">
+                            <video id="stagedBgVideo" class="preview-bg-media hidden" muted loop playsinline
+                                autoplay></video>
+                            <div id="stagedBgDim" class="preview-bg-dim"></div>
+                            <div class="preview-inner">
+                                <div id="stagedPreviewContent" class="preview-content">
+                                    <em>Click a slide below to preview</em>
+                                </div>
+                                <div id="stagedPreviewRef" class="preview-verse-ref hidden"></div>
                             </div>
                         </div>
                         <button id="goLiveBtn" class="panel-action-btn panel-action-btn--live">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
+                                <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                            </svg>
                             Go Live
                         </button>
                     </div>
 
-                    <!-- On Screen Panel -->
+                    <!-- On Screen / Live Panel -->
                     <div class="preview-panel-wrap">
-                        <div class="preview-box preview-box--live">
-                            <div id="livePreviewContent" class="preview-content">
-                                <em>On Screen</em>
+                        <div class="preview-meta-row">
+                            <span class="preview-badge preview-badge--idle" id="liveBadge">
+                                <span class="badge-dot"></span><span id="liveBadgeText">On Screen</span>
+                            </span>
+                            <span id="liveRefLabel" class="preview-ref-meta"></span>
+                        </div>
+                        <div class="preview-box preview-box--live" id="livePreviewBox">
+                            <img id="liveBgImg" class="preview-bg-media hidden" alt="">
+                            <video id="liveBgVideo" class="preview-bg-media hidden" muted loop playsinline
+                                autoplay></video>
+                            <div id="liveBgDim" class="preview-bg-dim"></div>
+                            <div class="preview-inner">
+                                <div id="livePreviewContent" class="preview-content">
+                                    <em>Default Screen</em>
+                                </div>
+                                <div id="livePreviewRef" class="preview-verse-ref hidden"></div>
                             </div>
                         </div>
                         <button id="clearProjectorBtn2" class="panel-action-btn panel-action-btn--clear">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2.2">
+                                <rect x="4" y="4" width="16" height="16" rx="2"></rect>
+                            </svg>
                             Clear Screen
                         </button>
                     </div>
                 </div>
 
-                <!-- Controls Row: Font | Slide Nav -->
+                <!-- Controls Row: Font | Slide Nav | Text Align | Stage Size -->
                 <div class="controls-row">
-                    <div class="control-chip" title="Font Size">
-                        <button id="decreaseFontBtn" class="chip-btn">−</button>
-                        <span id="currentFontSizeDisplay" class="chip-value">5vw</span>
-                        <button id="increaseFontBtn" class="chip-btn">+</button>
+                    <div class="control-chip" title="Projector Font Size">
+                        <button id="decreaseFontBtn" class="chip-btn" aria-label="Decrease font size">−</button>
+                        <span id="currentFontSizeDisplay" class="chip-value">5.0vw</span>
+                        <button id="increaseFontBtn" class="chip-btn" aria-label="Increase font size">+</button>
                     </div>
 
                     <div class="control-chip" title="Slide Navigation">
-                        <button id="prevSlideBtn" class="chip-btn">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        <button id="prevSlideBtn" class="chip-btn" aria-label="Previous slide">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                                 stroke-width="2.5">
                                 <polyline points="15 18 9 12 15 6"></polyline>
                             </svg>
                         </button>
-                        <button id="nextSlideBtn" class="chip-btn">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        <span id="slideCounterDisplay" class="chip-value chip-value--counter">—</span>
+                        <button id="nextSlideBtn" class="chip-btn" aria-label="Next slide">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                                 stroke-width="2.5">
                                 <polyline points="9 18 15 12 9 6"></polyline>
                             </svg>
                         </button>
                     </div>
+
+                    <div class="control-chip control-chip--align" title="Text Alignment on Projector">
+                        <button class="chip-btn align-btn" data-align="left" title="Align Left"
+                            aria-label="Align Left">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2.2">
+                                <line x1="3" y1="6" x2="21" y2="6"></line>
+                                <line x1="3" y1="12" x2="15" y2="12"></line>
+                                <line x1="3" y1="18" x2="18" y2="18"></line>
+                            </svg>
+                        </button>
+                        <button class="chip-btn align-btn" data-align="center" title="Align Center"
+                            aria-label="Align Center">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2.2">
+                                <line x1="3" y1="6" x2="21" y2="6"></line>
+                                <line x1="6" y1="12" x2="18" y2="12"></line>
+                                <line x1="4" y1="18" x2="20" y2="18"></line>
+                            </svg>
+                        </button>
+                        <button class="chip-btn align-btn active" data-align="justify" title="Justify"
+                            aria-label="Justify">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2.2">
+                                <line x1="3" y1="6" x2="21" y2="6"></line>
+                                <line x1="3" y1="12" x2="21" y2="12"></line>
+                                <line x1="3" y1="18" x2="21" y2="18"></line>
+                            </svg>
+                        </button>
+                    </div>
+
+                    <button id="toggleStageSizeBtn" class="control-icon-chip" title="Expand / compact previews"
+                        aria-label="Toggle preview size">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2.2">
+                            <polyline points="15 3 21 3 21 9"></polyline>
+                            <polyline points="9 21 3 21 3 15"></polyline>
+                            <line x1="21" y1="3" x2="14" y2="10"></line>
+                            <line x1="3" y1="21" x2="10" y2="14"></line>
+                        </svg>
+                    </button>
                 </div>
             </div>
 
-            <!-- Bottom Section: Presentation Slide List -->
+            <!-- Bottom Section: Independently Scrollable Presentation Slide List -->
             <div class="presentation-section">
                 <div class="presentation-header">
-                    <div class="presentation-title-wrap" style="display:flex; align-items:center; gap:10px;">
-                        <button id="backToSidebarBtn" class="back-sidebar-btn" title="Back to Page List">
+                    <div class="presentation-title-wrap">
+                        <button id="backToSidebarBtn" class="back-sidebar-btn" title="Back to Page List"
+                            aria-label="Back to Page List">
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                                 stroke-width="2.5">
                                 <line x1="19" y1="12" x2="5" y2="12"></line>
@@ -162,17 +468,29 @@
                             </svg>
                         </button>
                         <h2 id="currentPageTitle">Select a page to start</h2>
+                        <span id="sourceBadge" class="source-badge hidden"></span>
+                        <span id="slideCountBadge" class="slide-count-badge hidden"></span>
                     </div>
                     <div class="page-actions hidden" id="pageActions">
-                        <button id="editPageBtn" class="icon-btn" title="Edit Page" style="padding:4px; opacity:0.8;">
+                        <button id="saveTempToLibraryBtn" class="save-temp-btn hidden"
+                            title="Save this item to Library">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2.2">
+                                <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+                                <polyline points="17 21 17 13 7 13 7 21"></polyline>
+                                <polyline points="7 3 7 8 15 8"></polyline>
+                            </svg>
+                            Save to Library
+                        </button>
+                        <button id="editPageBtn" class="action-icon-btn" title="Edit Page" aria-label="Edit Page">
                             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                                 stroke-width="2">
                                 <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
                                 <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
                             </svg>
                         </button>
-                        <button id="deletePageBtn" class="icon-btn" title="Delete Page"
-                            style="padding:4px; opacity:0.8; color:var(--danger);">
+                        <button id="deletePageBtn" class="action-icon-btn action-icon-btn--danger" title="Delete Page"
+                            aria-label="Delete Page">
                             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                                 stroke-width="2">
                                 <polyline points="3 6 5 6 21 6"></polyline>
@@ -185,14 +503,22 @@
                 </div>
                 <div id="slideList" class="slide-list">
                     <div class="empty-state">
-                        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                            stroke-width="1">
+                        <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="1.2">
                             <rect x="3" y="3" width="18" height="18" rx="2"></rect>
                             <circle cx="8.5" cy="8.5" r="1.5"></circle>
                             <polyline points="21 15 16 10 5 21"></polyline>
                         </svg>
-                        <p>Select a page from the sidebar to view its content.</p>
+                        <p>Select a page from <strong>Library</strong>, look up a verse in <strong>Bible</strong>, or
+                            search a song in <strong>Lyrics</strong>.</p>
                     </div>
+                </div>
+                <div class="presentation-hint">
+                    <span>Click slide to preview</span>
+                    <span class="hint-sep">·</span>
+                    <span>Double-click to go live</span>
+                    <span class="hint-sep">·</span>
+                    <span>← → Arrow keys navigate live</span>
                 </div>
             </div>
 
@@ -206,11 +532,11 @@
         <div class="nav-tabs-group">
 
             <!-- Text Animation Tab -->
-            <div class="nav-tab-wrap">
+            <div class="nav-tab-wrap nav-tab-wrap--left">
                 <div id="popupTextAnimation" class="nav-popup hidden">
                     <button class="nav-popup-item active" data-setting="textAnimation" data-value="fade">Fade</button>
                     <button class="nav-popup-item" data-setting="textAnimation" data-value="slide-up">Slide Up</button>
-                    <button class="nav-popup-item" data-setting="textAnimation" data-value="zoom-in">Zoom Up</button>
+                    <button class="nav-popup-item" data-setting="textAnimation" data-value="zoom-in">Zoom In</button>
                 </div>
                 <button class="nav-tab" id="tabTextAnimation" data-popup="popupTextAnimation">Text Animation</button>
             </div>
@@ -225,59 +551,282 @@
                     <button class="nav-popup-item" data-setting="motionType" data-value="bubbles">Bubbles</button>
                     <button class="nav-popup-item" data-setting="motionType" data-value="none">None</button>
                 </div>
-                <button class="nav-tab" id="tabBgMotion" data-popup="popupBgMotion">Background Motion</button>
+                <button class="nav-tab" id="tabBgMotion" data-popup="popupBgMotion">Motion</button>
             </div>
 
             <!-- Background Color Tab -->
             <div class="nav-tab-wrap">
                 <div id="popupBgColor" class="nav-popup nav-popup--form hidden">
                     <div class="nav-popup-field">
-                        <label>Gradient Start</label>
-                        <input type="color" id="bgGradientStart" value="#10172b"
-                            style="width:100%;height:32px;padding:0;cursor:pointer;">
+                        <label>Quick Worship Presets</label>
+                        <div class="preset-swatches" id="bgGradientPresets">
+                            <button type="button" class="swatch-btn swatch-btn--gradient"
+                                data-start="#10172b" data-end="#040711" title="Midnight Blue"
+                                style="background: linear-gradient(135deg, #10172b, #040711);"></button>
+                            <button type="button" class="swatch-btn swatch-btn--gradient"
+                                data-start="#1e1b4b" data-end="#090717" title="Royal Indigo"
+                                style="background: linear-gradient(135deg, #1e1b4b, #090717);"></button>
+                            <button type="button" class="swatch-btn swatch-btn--gradient"
+                                data-start="#0f2933" data-end="#040d12" title="Deep Teal"
+                                style="background: linear-gradient(135deg, #0f2933, #040d12);"></button>
+                            <button type="button" class="swatch-btn swatch-btn--gradient"
+                                data-start="#2c1622" data-end="#0c050a" title="Warm Burgundy"
+                                style="background: linear-gradient(135deg, #2c1622, #0c050a);"></button>
+                            <button type="button" class="swatch-btn swatch-btn--gradient"
+                                data-start="#1c241b" data-end="#060906" title="Olive Sanctuary"
+                                style="background: linear-gradient(135deg, #1c241b, #060906);"></button>
+                            <button type="button" class="swatch-btn swatch-btn--gradient"
+                                data-start="#111111" data-end="#000000" title="Pure Black"
+                                style="background: linear-gradient(135deg, #111111, #000000);"></button>
+                        </div>
                     </div>
-                    <div class="nav-popup-field">
-                        <label>Gradient End</label>
-                        <input type="color" id="bgGradientEnd" value="#040711"
-                            style="width:100%;height:32px;padding:0;cursor:pointer;">
+                    <div class="nav-popup-field-row">
+                        <div class="nav-popup-field">
+                            <label for="bgGradientStart">Center</label>
+                            <input type="color" id="bgGradientStart" value="#10172b" class="color-picker-input">
+                        </div>
+                        <div class="nav-popup-field">
+                            <label for="bgGradientEnd">Outer</label>
+                            <input type="color" id="bgGradientEnd" value="#040711" class="color-picker-input">
+                        </div>
                     </div>
                 </div>
-                <button class="nav-tab" id="tabBgColor" data-popup="popupBgColor">Background Color</button>
+                <button class="nav-tab" id="tabBgColor" data-popup="popupBgColor">Bg Color</button>
+            </div>
+
+            <!-- Background Media (Images & Videos) Tab -->
+            <div class="nav-tab-wrap">
+                <div id="popupBgMedia" class="nav-popup nav-popup--media hidden">
+                    <div class="popup-media-header">
+                        <span class="popup-title">Background Media</span>
+                        <span class="status-pill status-pill--ready">Image / Video</span>
+                    </div>
+
+                    <div class="media-type-segment" role="group" aria-label="Background media type">
+                        <button type="button" class="media-type-btn active" data-media-type="none">None</button>
+                        <button type="button" class="media-type-btn" data-media-type="image">Image</button>
+                        <button type="button" class="media-type-btn" data-media-type="video">Video</button>
+                    </div>
+
+                    <div id="bgMediaControls" class="media-controls-body">
+                        <div class="nav-popup-field">
+                            <label for="bgMediaUrl">Image or Video URL (synced to all devices)</label>
+                            <div class="media-url-row">
+                                <input type="url" id="bgMediaUrl" class="settings-input"
+                                    placeholder="https://... (.jpg, .png, .mp4, .webm)">
+                                <button type="button" id="applyBgMediaUrlBtn" class="media-apply-btn">Apply</button>
+                            </div>
+                        </div>
+
+                        <div class="media-upload-row">
+                            <input type="file" id="bgMediaFileInput" accept="image/*,video/*" class="hidden">
+                            <button type="button" id="chooseBgMediaFileBtn" class="media-file-btn">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="2">
+                                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                    <polyline points="17 8 12 3 7 8"></polyline>
+                                    <line x1="12" y1="3" x2="12" y2="15"></line>
+                                </svg>
+                                Pick Local File
+                            </button>
+                            <button type="button" id="clearBgMediaBtn" class="media-clear-btn">Clear</button>
+                        </div>
+                        <p class="media-note" id="bgMediaNote">
+                            Local files preview on this browser &amp; its projector window. Cloud upload will sync
+                            across devices in the next update.
+                        </p>
+
+                        <div class="media-preview-strip hidden" id="bgMediaThumbWrap">
+                            <img id="bgMediaThumbImg" class="hidden" alt="Selected background preview">
+                            <video id="bgMediaThumbVideo" class="hidden" muted loop playsinline autoplay></video>
+                            <span id="bgMediaThumbLabel" class="media-thumb-label"></span>
+                        </div>
+
+                        <div class="slider-field">
+                            <div class="slider-label-row">
+                                <label for="bgDimSlider">Overlay Dim</label>
+                                <span id="bgDimValue">45%</span>
+                            </div>
+                            <input type="range" id="bgDimSlider" min="0" max="90" value="45" class="settings-slider">
+                        </div>
+
+                        <div class="slider-field">
+                            <div class="slider-label-row">
+                                <label for="bgBlurSlider">Blur</label>
+                                <span id="bgBlurValue">0px</span>
+                            </div>
+                            <input type="range" id="bgBlurSlider" min="0" max="16" value="0" class="settings-slider">
+                        </div>
+
+                        <div class="media-toggles-row">
+                            <label class="toggle-check">
+                                <input type="checkbox" id="bgVideoLoop" checked>
+                                <span>Loop video</span>
+                            </label>
+                            <label class="toggle-check">
+                                <input type="checkbox" id="bgVideoMute" checked>
+                                <span>Mute audio</span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+                <button class="nav-tab" id="tabBgMedia" data-popup="popupBgMedia">
+                    <span class="nav-tab-dot hidden" id="bgMediaActiveDot"></span>
+                    Bg Media
+                </button>
             </div>
 
             <!-- Text Color Tab -->
             <div class="nav-tab-wrap">
                 <div id="popupTextColor" class="nav-popup nav-popup--form hidden">
                     <div class="nav-popup-field">
-                        <label>Color</label>
-                        <input type="color" id="textColor" value="#ffffff"
-                            style="width:100%;height:32px;padding:0;cursor:pointer;">
+                        <label>Quick Text Colors</label>
+                        <div class="preset-swatches" id="textColorPresets">
+                            <button type="button" class="swatch-btn" data-color="#ffffff" title="White"
+                                style="background:#ffffff;"></button>
+                            <button type="button" class="swatch-btn" data-color="#fef08a" title="Warm Gold"
+                                style="background:#fef08a;"></button>
+                            <button type="button" class="swatch-btn" data-color="#e0f2fe" title="Soft Ice"
+                                style="background:#e0f2fe;"></button>
+                            <button type="button" class="swatch-btn" data-color="#fde68a" title="Amber Cream"
+                                style="background:#fde68a;"></button>
+                        </div>
+                    </div>
+                    <div class="nav-popup-field">
+                        <label for="textColor">Custom Color</label>
+                        <input type="color" id="textColor" value="#ffffff" class="color-picker-input">
                     </div>
                 </div>
                 <button class="nav-tab" id="tabTextColor" data-popup="popupTextColor">Text Color</button>
             </div>
 
-            <!-- Default Screen Text Tab -->
+            <!-- Default Screen Text & Presets Tab -->
             <div class="nav-tab-wrap">
-                <div id="popupDefaultText" class="nav-popup nav-popup--form hidden">
+                <div id="popupDefaultText" class="nav-popup nav-popup--form nav-popup--presets hidden">
+                    <div class="popup-media-header">
+                        <span class="popup-title">Default Screen Text</span>
+                        <span id="activePresetBadge" class="status-pill status-pill--ready">Regular</span>
+                    </div>
+
                     <div class="nav-popup-field">
-                        <label>Subtext 1</label>
+                        <label>Presets (Click to Apply)</label>
+                        <div id="defaultTextPresetList" class="preset-chips-list">
+                            <!-- Built-in & custom presets populated by JS -->
+                        </div>
+                    </div>
+
+                    <div class="nav-popup-field">
+                        <label for="eventThemeSelect">Special Event Animation</label>
+                        <select id="eventThemeSelect" class="settings-input settings-select">
+                            <option value="none">None (Standard)</option>
+                            <option value="christmas">Christmas (Starlight &amp; Snow Glow)</option>
+                            <option value="newyear">New Year (Fireworks &amp; Gold Shimmer)</option>
+                            <option value="special">Special Event (Golden Sparkles)</option>
+                        </select>
+                    </div>
+
+                    <div class="nav-popup-field">
+                        <label for="defSub1">Subtext 1</label>
                         <input type="text" id="defSub1" class="settings-input" value="தென்னிந்திய திருச்சபை">
                     </div>
                     <div class="nav-popup-field">
-                        <label>Subtext 2</label>
+                        <label for="defSub2">Subtext 2</label>
                         <input type="text" id="defSub2" class="settings-input" value="திருநெல்வேலி திருமண்டலம்">
                     </div>
                     <div class="nav-popup-field">
-                        <label>Main Title</label>
+                        <label for="defMain">Main Title</label>
                         <input type="text" id="defMain" class="settings-input" value="தூய யோவான் ஆலயம்">
                     </div>
                     <div class="nav-popup-field">
-                        <label>Location</label>
+                        <label for="defLoc">Location</label>
                         <input type="text" id="defLoc" class="settings-input" value="சாந்தபுரம்">
                     </div>
+
+                    <div class="preset-save-box">
+                        <input type="text" id="newPresetNameInput" class="settings-input"
+                            placeholder="New preset name (e.g. Easter)...">
+                        <button type="button" id="saveTextPresetBtn" class="media-apply-btn">+ Save</button>
+                    </div>
                 </div>
-                <button class="nav-tab" id="tabDefaultText" data-popup="popupDefaultText">Default Screen Text</button>
+                <button class="nav-tab" id="tabDefaultText" data-popup="popupDefaultText">
+                    <span class="nav-tab-dot nav-tab-dot--gold hidden" id="eventThemeDot"></span>
+                    Default Text
+                </button>
+            </div>
+
+            <!-- Events & New Year Countdown Tab -->
+            <div class="nav-tab-wrap nav-tab-wrap--events">
+                <div id="popupEvents" class="nav-popup nav-popup--events hidden">
+                    <div class="popup-media-header">
+                        <span class="popup-title">Events &amp; Countdown</span>
+                        <span id="countdownStatusPill" class="status-pill status-pill--upcoming">Off</span>
+                    </div>
+
+                    <div class="countdown-live-card" id="portalCountdownCard">
+                        <div class="countdown-card-label" id="portalCountdownTitlePreview">Countdown to 2027</div>
+                        <div class="countdown-card-digits" id="portalCountdownReadout">00:00:00</div>
+                        <div class="countdown-card-sub" id="portalCountdownHint">Set target time and click Show on Projector</div>
+                    </div>
+
+                    <div class="nav-popup-field">
+                        <label>Quick Target</label>
+                        <div class="quick-target-chips">
+                            <button type="button" class="quick-chip-btn" id="presetTargetNewYear">New Year 2027</button>
+                            <button type="button" class="quick-chip-btn" id="presetTargetChristmas">Christmas</button>
+                            <button type="button" class="quick-chip-btn" id="presetTargetTest1Min">+1 Min Test</button>
+                        </div>
+                    </div>
+
+                    <div class="nav-popup-field">
+                        <label for="countdownTargetInput">Target Date &amp; Time</label>
+                        <input type="datetime-local" id="countdownTargetInput" class="settings-input">
+                    </div>
+
+                    <div class="nav-popup-field">
+                        <label for="countdownTitleInput">Countdown Label</label>
+                        <input type="text" id="countdownTitleInput" class="settings-input"
+                            value="புத்தாண்டு வரவேற்பு • Countdown to 2027" placeholder="e.g. Countdown to 2027">
+                    </div>
+
+                    <div class="nav-popup-field-row">
+                        <div class="nav-popup-field">
+                            <label for="countdownCompleteTitle">Celebration Title</label>
+                            <input type="text" id="countdownCompleteTitle" class="settings-input"
+                                value="இனிய புத்தாண்டு நல்வாழ்த்துக்கள்!" placeholder="At 00:00...">
+                        </div>
+                        <div class="nav-popup-field">
+                            <label for="countdownCompleteSub">Subtitle / Year</label>
+                            <input type="text" id="countdownCompleteSub" class="settings-input"
+                                value="2027 • தூய யோவான் ஆலயம்" placeholder="e.g. 2027">
+                        </div>
+                    </div>
+
+                    <div class="nav-popup-field">
+                        <label>Projector Display Mode</label>
+                        <div class="media-type-segment media-type-segment--two" role="group" aria-label="Countdown mode">
+                            <button type="button" class="countdown-mode-btn active" data-cd-mode="corner">Corner Timer</button>
+                            <button type="button" class="countdown-mode-btn" data-cd-mode="fullscreen">Full Screen</button>
+                        </div>
+                    </div>
+
+                    <div class="tool-action-row">
+                        <button type="button" id="toggleCountdownBtn" class="tool-primary-btn">Show on Projector</button>
+                        <button type="button" id="resetCountdownBtn" class="media-clear-btn">Hide</button>
+                    </div>
+
+                    <div class="nav-popup-field fx-section">
+                        <label>Trigger Special Event Animation</label>
+                        <div class="fx-buttons-row">
+                            <button type="button" class="fx-chip-btn fx-chip-btn--gold" data-fx="fireworks">Fireworks</button>
+                            <button type="button" class="fx-chip-btn fx-chip-btn--christmas" data-fx="christmas_glow">Christmas Star</button>
+                            <button type="button" class="fx-chip-btn fx-chip-btn--sparkle" data-fx="sparkles">Sparkles</button>
+                        </div>
+                    </div>
+                </div>
+                <button class="nav-tab nav-tab--events" id="tabEvents" data-popup="popupEvents">
+                    <span class="nav-tab-dot nav-tab-dot--gold hidden" id="eventsActiveDot"></span>
+                    Events
+                </button>
             </div>
 
             <!-- Hidden inputs and selects for gatherSettings() to still work properly -->
@@ -294,22 +843,27 @@
                     <option value="bubbles">Bubbles</option>
                     <option value="none">None</option>
                 </select>
+                <select id="textAlign">
+                    <option value="left">Left</option>
+                    <option value="center">Center</option>
+                    <option value="justify" selected>Justify</option>
+                </select>
                 <button id="saveSettingsBtn">Save</button>
             </div>
 
         </div>
 
-        <!-- ── Right side: logo + Open Projector ── -->
+        <!-- ── Right side: Open Projector + Logo ── -->
         <div class="nav-right">
             <button id="openProjectorBtn" class="primary-btn">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <rect x="2" y="3" width="20" height="14" rx="2"></rect>
                     <line x1="8" y1="21" x2="16" y2="21"></line>
                     <line x1="12" y1="17" x2="12" y2="21"></line>
                 </svg>
                 Open Projector
             </button>
-            <div class="nav-logo" id="navLogoBtn" style="cursor: pointer;" title="About Cue">
+            <div class="nav-logo" id="navLogoBtn" title="About Cue">
                 <img src="Assert/Light.png" alt="Cue Logo" height="20">
             </div>
         </div>
@@ -324,7 +878,7 @@
         <div class="modal-content">
             <div class="modal-header">
                 <h3>Add Custom Text</h3>
-                <button id="closeModalBtn" class="icon-btn">&times;</button>
+                <button id="closeModalBtn" class="icon-btn" aria-label="Close modal">&times;</button>
             </div>
             <div class="modal-body">
                 <div class="form-group">
@@ -333,8 +887,7 @@
                 </div>
                 <div class="form-group">
                     <label for="customFolder">Folder</label>
-                    <select id="customFolder"
-                        style="background:var(--bg-main); border:1px solid var(--border); color:var(--text-main); padding:9px 12px; border-radius:var(--radius-sm); font-size:0.9rem; font-family:inherit; outline:none; transition:border-color 0.2s; cursor:pointer;">
+                    <select id="customFolder" class="modal-select">
                         <option value="">-- No Folder --</option>
                     </select>
                 </div>
@@ -350,22 +903,20 @@
         </div>
     </div>
 
-    <!-- ── Search Online Modal ── -->
+    <!-- ── Search Online Modal (Expanded View) ── -->
     <div id="searchOnlineModal" class="modal hidden">
-        <div class="modal-content" style="width:500px; max-width:95vw; max-height:80vh; overflow-y:auto;">
+        <div class="modal-content modal-content--wide">
             <div class="modal-header">
                 <h3>Search Online Lyrics</h3>
-                <button id="closeSearchOnlineBtn" class="icon-btn">&times;</button>
+                <button id="closeSearchOnlineBtn" class="icon-btn" aria-label="Close modal">&times;</button>
             </div>
             <div class="modal-body">
-                <div class="form-group" style="flex-direction:row;gap:8px;">
-                    <input type="text" id="onlineSearchInput" placeholder="Enter song name in Tamil or English..."
-                        style="flex:1;">
+                <div class="modal-search-row">
+                    <input type="text" id="onlineSearchInput" placeholder="Enter song name in Tamil or English...">
                     <button id="doOnlineSearchBtn" class="primary-btn">Search</button>
                 </div>
-                <div id="onlineSearchResults"
-                    style="margin-top:16px;border:1px solid var(--border);border-radius:8px;min-height:100px;max-height:300px;overflow-y:auto;padding:8px;">
-                    <div style="text-align:center;color:var(--text-muted);padding:20px;">Results will appear here</div>
+                <div id="onlineSearchResults" class="modal-results-box">
+                    <div class="modal-results-empty">Results will appear here</div>
                 </div>
             </div>
         </div>
@@ -373,10 +924,10 @@
 
     <!-- ── Add/Edit Folder Modal ── -->
     <div id="folderModal" class="modal hidden">
-        <div class="modal-content" style="width: 400px; max-width: 95vw;">
+        <div class="modal-content modal-content--compact">
             <div class="modal-header">
                 <h3 id="folderModalTitle">Create Folder</h3>
-                <button id="closeFolderModalBtn" class="icon-btn">&times;</button>
+                <button id="closeFolderModalBtn" class="icon-btn" aria-label="Close modal">&times;</button>
             </div>
             <div class="modal-body">
                 <div class="form-group">
@@ -511,7 +1062,6 @@
         <div class="login-card">
             <div class="login-logo-container">
                 <img src="Assert/Light.png" alt="Cue Logo" height="40">
-                <!-- <h2>Cue Portal</h2> -->
                 <p>Sign in to access control panel</p>
             </div>
 
