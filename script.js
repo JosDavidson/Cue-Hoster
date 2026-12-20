@@ -1092,6 +1092,12 @@ function switchSidebarTab(tabName) {
         const labels = { library: 'Library', bible: 'Bible', lyrics: 'Lyrics' };
         activeContextPill.textContent = labels[tabName] || 'Library';
     }
+
+    if (tabName === 'bible' && currentBibleChapterItems.length === 0 && typeof loadBiblePassage === 'function') {
+        const idx = parseInt(bibleBookSelect?.value ?? '42', 10);
+        const ch = bibleChapterSelect?.value || '3';
+        loadBiblePassage(idx, ch, '', false);
+    }
 }
 
 sidebarTabs.forEach(tab => {
@@ -1476,10 +1482,20 @@ if (backToSidebarBtn) {
 }
 
 // ═══════════════════════════════════════════════
-//  Bible Tab — Live Tamil O.V. BSI (TBSI) & KJV API (bolls.life)
+//  Bible Tab — Fast CDN Tamil O.V. BSI & KJV + Cascading Pickers
 // ═══════════════════════════════════════════════
-const BOLLS_API_BASE = 'https://bolls.life';
-const bibleChapterCache = new Map(); // key: `${translation}_${bookId}_${chapter}`
+const TAMIL_CDN_BASE = 'https://cdn.jsdelivr.net/gh/aruljohn/Bible-tamil@main';
+const KJV_CDN_BASE   = 'https://cdn.jsdelivr.net/gh/aruljohn/Bible-kjv@master';
+const BOLLS_STATIC_BASE = 'https://bolls.life/static/translations';
+
+const bibleBookCache = new Map();       // key: `ta_${bookIdx}` | `en_${bookIdx}`
+const fullBibleStaticCache = new Map(); // key: `TBSI` | `TAMOVR` | `KJV`
+
+// Exact chapter counts for all 66 canonical books so Chapter dropdown updates instantly
+const BIBLE_CHAPTER_COUNTS = [
+    50,40,27,36,34,24,21,4,31,24,22,25,29,36,10,13,10,42,150,31,12,8,66,52,5,48,12,14,3,9,1,4,7,3,3,3,2,14,4,
+    28,16,24,21,28,16,16,13,6,6,4,4,5,3,6,4,3,1,13,5,5,3,5,1,1,1,22
+];
 
 const BIBLE_BOOK_ALIASES = {
     'gen': 0, 'gn': 0, 'ஆதி': 0,
@@ -1537,8 +1553,8 @@ const BIBLE_BOOK_ALIASES = {
 
 const bibleTranslation    = document.getElementById('bibleTranslation');
 const bibleBookSelect     = document.getElementById('bibleBookSelect');
-const bibleChapterInput   = document.getElementById('bibleChapterInput');
-const bibleVerseInput     = document.getElementById('bibleVerseInput');
+const bibleChapterSelect  = document.getElementById('bibleChapterSelect');
+const bibleVerseSelect    = document.getElementById('bibleVerseSelect');
 const bibleSearchInput    = document.getElementById('bibleSearchInput');
 const bibleSearchBtn      = document.getElementById('bibleSearchBtn');
 const bibleLoadChapterBtn = document.getElementById('bibleLoadChapterBtn');
@@ -1548,6 +1564,9 @@ const bibleQuickText      = document.getElementById('bibleQuickText');
 const bibleStageBtn       = document.getElementById('bibleStageBtn');
 const bibleGoLiveBtn      = document.getElementById('bibleGoLiveBtn');
 const bibleSaveBtn        = document.getElementById('bibleSaveBtn');
+
+let currentBibleChapterItems = [];
+let currentBibleChapterHeading = '';
 
 function cleanBibleVerseText(raw) {
     return String(raw || '')
@@ -1559,26 +1578,33 @@ function cleanBibleVerseText(raw) {
         .trim();
 }
 
-function getBollsTranslationSlug(mode) {
-    if (mode === 'en') return 'KJV';
-    if (mode === 'tamovr') return 'TAMOVR';
-    return 'TBSI'; // Tamil O.V. BSI (default)
+function getTamilCdnFileName(bookIdx) {
+    const en = BIBLE_BOOKS[bookIdx].en;
+    return (en === 'Song of Solomon' ? 'Song of Songs' : en) + '.json';
 }
 
-function isEnglishMode(mode) {
-    return mode === 'en';
+function getKjvCdnFileName(bookIdx) {
+    return BIBLE_BOOKS[bookIdx].en.replace(/\s+/g, '') + '.json';
+}
+
+function getBollsStaticSlug(mode) {
+    if (mode === 'en') return 'KJV';
+    if (mode === 'tamovr') return 'TAMOVR';
+    return 'TBSI';
 }
 
 function formatSingleVerseRef(bookIdx, chapter, verse, mode = bibleTranslation?.value || 'ta') {
     const book = BIBLE_BOOKS[bookIdx] || BIBLE_BOOKS[42];
     const name = mode === 'en' ? book.en : (mode === 'both' ? `${book.ta} / ${book.en}` : book.ta);
-    return verse ? `${name} ${chapter}:${verse}` : `${name} ${chapter}`;
+    return (verse !== '' && verse !== null && verse !== undefined)
+        ? `${name} ${chapter}:${verse}`
+        : `${name} ${chapter}`;
 }
 
-function populateBibleBooks() {
+function populateBibleBooks(defaultBookIdx = '42') {
     if (!bibleBookSelect) return;
     const mode = bibleTranslation ? bibleTranslation.value : 'ta';
-    const currentVal = bibleBookSelect.value || '42'; // Default: John (யோவான்)
+    const currentVal = bibleBookSelect.value !== '' ? bibleBookSelect.value : String(defaultBookIdx);
     bibleBookSelect.innerHTML = '';
 
     BIBLE_BOOKS.forEach((book, idx) => {
@@ -1591,24 +1617,59 @@ function populateBibleBooks() {
     });
 
     bibleBookSelect.value = currentVal;
+    populateBibleChapters(parseInt(bibleBookSelect.value, 10) || 42, bibleChapterSelect?.value || '3');
+}
+
+function populateBibleChapters(bookIdx, preferredChapter = '1') {
+    if (!bibleChapterSelect) return;
+    const total = BIBLE_CHAPTER_COUNTS[bookIdx] || 1;
+    const wanted = Math.min(total, Math.max(1, parseInt(preferredChapter, 10) || 1));
+
+    bibleChapterSelect.innerHTML = '';
+    for (let c = 1; c <= total; c++) {
+        const opt = document.createElement('option');
+        opt.value = String(c);
+        opt.textContent = `Ch ${c}`;
+        bibleChapterSelect.appendChild(opt);
+    }
+    bibleChapterSelect.value = String(wanted);
+    updateComputedBibleRef();
+}
+
+function populateBibleVersesDropdown(verseNumbers, preferredVerse = '') {
+    if (!bibleVerseSelect) return;
+    bibleVerseSelect.innerHTML = '';
+
+    const allOpt = document.createElement('option');
+    allOpt.value = '';
+    allOpt.textContent = 'All verses';
+    bibleVerseSelect.appendChild(allOpt);
+
+    verseNumbers.forEach(num => {
+        const opt = document.createElement('option');
+        opt.value = String(num);
+        opt.textContent = `Verse ${num}`;
+        bibleVerseSelect.appendChild(opt);
+    });
+
+    if (preferredVerse && verseNumbers.includes(Number(preferredVerse))) {
+        bibleVerseSelect.value = String(preferredVerse);
+    } else {
+        bibleVerseSelect.value = '';
+    }
     updateComputedBibleRef();
 }
 
 function getFormattedBibleRef() {
     const idx = parseInt(bibleBookSelect?.value ?? '42', 10);
-    const ch = (bibleChapterInput?.value || '1').trim();
-    const vs = (bibleVerseInput?.value || '').trim();
+    const ch = bibleChapterSelect?.value || '1';
+    const vs = bibleVerseSelect?.value || '';
     return formatSingleVerseRef(idx, ch, vs);
 }
 
 function updateComputedBibleRef() {
     if (bibleComputedRef) bibleComputedRef.textContent = getFormattedBibleRef();
 }
-
-if (bibleTranslation) bibleTranslation.addEventListener('change', populateBibleBooks);
-if (bibleBookSelect) bibleBookSelect.addEventListener('change', updateComputedBibleRef);
-if (bibleChapterInput) bibleChapterInput.addEventListener('input', updateComputedBibleRef);
-if (bibleVerseInput) bibleVerseInput.addEventListener('input', updateComputedBibleRef);
 
 function findBookIndexByQuery(rawQuery) {
     const q = rawQuery.replace(/\./g, '').replace(/\s+/g, ' ').trim();
@@ -1625,13 +1686,12 @@ function findBookIndexByQuery(rawQuery) {
     idx = BIBLE_BOOKS.findIndex(b => b.en.toLowerCase().startsWith(low) || b.ta.startsWith(q));
     if (idx !== -1) return idx;
 
-    idx = BIBLE_BOOKS.findIndex(b => b.ta.includes(q) || b.en.toLowerCase().includes(low));
-    return idx;
+    return BIBLE_BOOKS.findIndex(b => b.ta.includes(q) || b.en.toLowerCase().includes(low));
 }
 
 function parseVerseFilter(verseSpec) {
-    const clean = (verseSpec || '').trim();
-    if (!clean) return null; // null = entire chapter
+    const clean = String(verseSpec || '').trim();
+    if (!clean) return null;
 
     const wanted = new Set();
     clean.split(',').forEach(part => {
@@ -1647,26 +1707,87 @@ function parseVerseFilter(verseSpec) {
     return wanted.size > 0 ? wanted : null;
 }
 
-async function fetchBollsChapter(slug, bookId, chapter) {
-    const cacheKey = `${slug}_${bookId}_${chapter}`;
-    if (bibleChapterCache.has(cacheKey)) return bibleChapterCache.get(cacheKey);
+// Fetch an entire book once via fast, zero-429 jsDelivr CDN
+async function fetchCdnBookChapters(langKey, bookIdx) {
+    const cacheKey = `${langKey}_${bookIdx}`;
+    if (bibleBookCache.has(cacheKey)) return bibleBookCache.get(cacheKey);
 
-    const url = `${BOLLS_API_BASE}/get-text/${slug}/${bookId}/${chapter}/`;
+    const url = langKey === 'en'
+        ? `${KJV_CDN_BASE}/${encodeURIComponent(getKjvCdnFileName(bookIdx))}`
+        : `${TAMIL_CDN_BASE}/${encodeURIComponent(getTamilCdnFileName(bookIdx))}`;
+
     const res = await fetch(url);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
-    if (!Array.isArray(data)) throw new Error('Unexpected response format');
 
-    const cleaned = data.map(row => ({
-        verse: Number(row.verse),
-        text: cleanBibleVerseText(row.text)
-    })).filter(row => row.text.length > 0);
+    const chapterMap = new Map();
+    (data.chapters || []).forEach(chObj => {
+        const cNum = Number(chObj.chapter);
+        const verses = (chObj.verses || []).map(v => ({
+            verse: Number(v.verse),
+            text: cleanBibleVerseText(v.text)
+        })).filter(v => v.text.length > 0);
+        chapterMap.set(cNum, verses);
+    });
 
-    bibleChapterCache.set(cacheKey, cleaned);
-    return cleaned;
+    bibleBookCache.set(cacheKey, chapterMap);
+    return chapterMap;
 }
 
-function renderBibleVerseCards(items, headingLabel) {
+async function fetchFullStaticTranslation(slug) {
+    if (fullBibleStaticCache.has(slug)) return fullBibleStaticCache.get(slug);
+    const res = await fetch(`${BOLLS_STATIC_BASE}/${slug}.json`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    if (!Array.isArray(data)) throw new Error('Invalid Bible archive format');
+    fullBibleStaticCache.set(slug, data);
+    return data;
+}
+
+async function fetchChapterVerses(mode, bookIdx, chapterNum) {
+    const bookId = bookIdx + 1;
+    const ch = Number(chapterNum);
+
+    if (mode === 'tamovr') {
+        const all = await fetchFullStaticTranslation('TAMOVR');
+        return all
+            .filter(r => Number(r.book) === bookId && Number(r.chapter) === ch)
+            .sort((a, b) => Number(a.verse) - Number(b.verse))
+            .map(r => ({ verse: Number(r.verse), text: cleanBibleVerseText(r.text) }))
+            .filter(r => r.text.length > 0);
+    }
+
+    const langKey = mode === 'en' ? 'en' : 'ta';
+    const bookMap = await fetchCdnBookChapters(langKey, bookIdx);
+    return bookMap.get(ch) || [];
+}
+
+function stageChapterAndSelectVerse(chapterItems, headingLabel, selectedVerseNum = null, pushLive = false) {
+    if (!chapterItems.length) return;
+    const slides = chapterItems.map(it => it.slideText);
+    const refs = chapterItems.map(it => it.ref);
+    loadTempPresentation(headingLabel, slides, 'bible', headingLabel, refs);
+
+    let slideIdx = 0;
+    if (selectedVerseNum !== null && selectedVerseNum !== '') {
+        const foundIdx = chapterItems.findIndex(it => it.verse === Number(selectedVerseNum));
+        if (foundIdx !== -1) slideIdx = foundIdx;
+    }
+
+    presentSlide(slideIdx, slides[slideIdx], refs[slideIdx]);
+    if (pushLive) goLive();
+
+    // Highlight matching card in sidebar
+    if (bibleVerseResults) {
+        bibleVerseResults.querySelectorAll('.bible-verse-card').forEach(card => {
+            const isMatch = selectedVerseNum !== null && selectedVerseNum !== '' && Number(card.dataset.verse) === Number(selectedVerseNum);
+            card.classList.toggle('is-selected', isMatch);
+            if (isMatch) card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        });
+    }
+}
+
+function renderBibleVerseCards(items, headingLabel, selectedVerseNum = null, sourceChapterItems = null) {
     if (!bibleVerseResults) return;
     if (!items || items.length === 0) {
         bibleVerseResults.innerHTML = '<div class="lyrics-status-box">No matching verses found.</div>';
@@ -1682,14 +1803,12 @@ function renderBibleVerseCards(items, headingLabel) {
     const loadAllBtn = document.createElement('button');
     loadAllBtn.type = 'button';
     loadAllBtn.className = 'tool-link-btn';
-    loadAllBtn.textContent = 'Load All';
+    loadAllBtn.textContent = 'Stage All';
     loadAllBtn.title = 'Load all listed verses to stage (1 slide per verse)';
     loadAllBtn.onclick = () => {
-        const slides = items.map(it => it.slideText);
-        const refs = items.map(it => it.ref);
-        loadTempPresentation(headingLabel, slides, 'bible', headingLabel, refs);
-        presentSlide(0, slides[0], refs[0]);
-        showToast(`Loaded ${items.length} verse(s) onto stage`);
+        const target = sourceChapterItems || items;
+        stageChapterAndSelectVerse(target, headingLabel, selectedVerseNum, false);
+        showToast(`Loaded ${target.length} verse(s) onto stage`);
     };
     toolbar.appendChild(loadAllBtn);
     bibleVerseResults.appendChild(toolbar);
@@ -1697,6 +1816,10 @@ function renderBibleVerseCards(items, headingLabel) {
     items.forEach(item => {
         const card = document.createElement('div');
         card.className = 'bible-verse-card';
+        if (item.verse !== undefined) card.dataset.verse = String(item.verse);
+        if (selectedVerseNum !== null && selectedVerseNum !== '' && item.verse === Number(selectedVerseNum)) {
+            card.classList.add('is-selected');
+        }
 
         const head = document.createElement('div');
         head.className = 'bible-verse-card-head';
@@ -1716,6 +1839,20 @@ function renderBibleVerseCards(items, headingLabel) {
             card.appendChild(enEl);
         }
 
+        const selectThisVerse = (pushLive) => {
+            if (sourceChapterItems && item.verse !== undefined) {
+                if (bibleVerseSelect && [...bibleVerseSelect.options].some(o => o.value === String(item.verse))) {
+                    bibleVerseSelect.value = String(item.verse);
+                    updateComputedBibleRef();
+                }
+                stageChapterAndSelectVerse(sourceChapterItems, currentBibleChapterHeading || headingLabel, item.verse, pushLive);
+            } else {
+                loadTempPresentation(item.ref, [item.slideText], 'bible', item.ref, [item.ref]);
+                presentSlide(0, item.slideText, item.ref);
+                if (pushLive) goLive();
+            }
+        };
+
         const actions = document.createElement('div');
         actions.className = 'bible-verse-actions';
 
@@ -1723,22 +1860,13 @@ function renderBibleVerseCards(items, headingLabel) {
         previewBtn.type = 'button';
         previewBtn.className = 'bible-mini-btn';
         previewBtn.textContent = 'Preview';
-        previewBtn.onclick = (e) => {
-            e.stopPropagation();
-            loadTempPresentation(item.ref, [item.slideText], 'bible', item.ref, [item.ref]);
-            presentSlide(0, item.slideText, item.ref);
-        };
+        previewBtn.onclick = (e) => { e.stopPropagation(); selectThisVerse(false); };
 
         const liveBtn = document.createElement('button');
         liveBtn.type = 'button';
         liveBtn.className = 'bible-mini-btn bible-mini-btn--live';
         liveBtn.textContent = 'Go Live';
-        liveBtn.onclick = (e) => {
-            e.stopPropagation();
-            loadTempPresentation(item.ref, [item.slideText], 'bible', item.ref, [item.ref]);
-            presentSlide(0, item.slideText, item.ref);
-            goLive();
-        };
+        liveBtn.onclick = (e) => { e.stopPropagation(); selectThisVerse(true); };
 
         const saveBtn = document.createElement('button');
         saveBtn.type = 'button';
@@ -1756,46 +1884,37 @@ function renderBibleVerseCards(items, headingLabel) {
         actions.appendChild(saveBtn);
         card.appendChild(actions);
 
-        card.onclick = () => {
-            loadTempPresentation(item.ref, [item.slideText], 'bible', item.ref, [item.ref]);
-            presentSlide(0, item.slideText, item.ref);
-        };
-        card.ondblclick = () => {
-            loadTempPresentation(item.ref, [item.slideText], 'bible', item.ref, [item.ref]);
-            presentSlide(0, item.slideText, item.ref);
-            goLive();
-        };
+        card.onclick = () => selectThisVerse(false);
+        card.ondblclick = () => selectThisVerse(true);
 
         bibleVerseResults.appendChild(card);
     });
 }
 
-async function loadBiblePassage(bookIdx, chapterNum, verseSpec = '') {
+async function loadBiblePassage(bookIdx, chapterNum, verseSpec = '', autoStage = true) {
     const mode = bibleTranslation?.value || 'ta';
-    const bookId = bookIdx + 1;
-    const chapter = Math.max(1, parseInt(chapterNum, 10) || 1);
-    const wanted = parseVerseFilter(verseSpec);
-    const headingRef = formatSingleVerseRef(bookIdx, chapter, verseSpec.trim(), mode);
+    const chapter = Math.min(BIBLE_CHAPTER_COUNTS[bookIdx] || 1, Math.max(1, parseInt(chapterNum, 10) || 1));
+    const wantedSet = parseVerseFilter(verseSpec);
+    const singleVerse = (wantedSet && wantedSet.size === 1) ? [...wantedSet][0] : null;
+    const chapterHeading = formatSingleVerseRef(bookIdx, chapter, '', mode);
 
     if (bibleVerseResults) {
-        bibleVerseResults.innerHTML = `<div class="lyrics-status-box">Loading ${escapeHtml(headingRef)}...</div>`;
+        bibleVerseResults.innerHTML = `<div class="lyrics-status-box">Loading ${escapeHtml(chapterHeading)}...</div>`;
     }
-    if (bibleSearchBtn) {
-        bibleSearchBtn.disabled = true;
-    }
+    if (bibleSearchBtn) bibleSearchBtn.disabled = true;
 
     try {
-        let items = [];
+        let allItems = [];
         if (mode === 'both') {
             const [taVerses, enVerses] = await Promise.all([
-                fetchBollsChapter('TBSI', bookId, chapter),
-                fetchBollsChapter('KJV', bookId, chapter)
+                fetchChapterVerses('ta', bookIdx, chapter),
+                fetchChapterVerses('en', bookIdx, chapter)
             ]);
             const enMap = new Map(enVerses.map(v => [v.verse, v.text]));
-            const filtered = wanted ? taVerses.filter(v => wanted.has(v.verse)) : taVerses;
-            items = filtered.map(v => {
+            allItems = taVerses.map(v => {
                 const enTxt = enMap.get(v.verse) || '';
                 return {
+                    verse: v.verse,
                     ref: formatSingleVerseRef(bookIdx, chapter, v.verse, mode),
                     primaryText: v.text,
                     secondaryText: enTxt,
@@ -1803,10 +1922,9 @@ async function loadBiblePassage(bookIdx, chapterNum, verseSpec = '') {
                 };
             });
         } else {
-            const slug = getBollsTranslationSlug(mode);
-            const verses = await fetchBollsChapter(slug, bookId, chapter);
-            const filtered = wanted ? verses.filter(v => wanted.has(v.verse)) : verses;
-            items = filtered.map(v => ({
+            const verses = await fetchChapterVerses(mode, bookIdx, chapter);
+            allItems = verses.map(v => ({
+                verse: v.verse,
                 ref: formatSingleVerseRef(bookIdx, chapter, v.verse, mode),
                 primaryText: v.text,
                 secondaryText: '',
@@ -1814,18 +1932,34 @@ async function loadBiblePassage(bookIdx, chapterNum, verseSpec = '') {
             }));
         }
 
-        if (items.length === 0) {
-            bibleVerseResults.innerHTML = `<div class="lyrics-status-box">No verses matched ${escapeHtml(headingRef)}. Check the chapter or verse number.</div>`;
-        } else {
-            renderBibleVerseCards(items, headingRef);
-            // If it's a single verse or small passage, auto-preview the first verse for fast worship flow
-            if (items.length === 1) {
-                loadTempPresentation(items[0].ref, [items[0].slideText], 'bible', items[0].ref, [items[0].ref]);
-                presentSlide(0, items[0].slideText, items[0].ref);
-            }
+        currentBibleChapterItems = allItems;
+        currentBibleChapterHeading = chapterHeading;
+
+        // Populate Verse dropdown with exact verses of this chapter
+        populateBibleVersesDropdown(allItems.map(it => it.verse), singleVerse !== null ? String(singleVerse) : '');
+
+        if (allItems.length === 0) {
+            bibleVerseResults.innerHTML = `<div class="lyrics-status-box">No verses found for ${escapeHtml(chapterHeading)}.</div>`;
+            return;
+        }
+
+        // For multi-verse ranges like "1-5", show only that slice in sidebar; for single verse or full chapter, show the full chapter so operator can tap adjacent verses effortlessly!
+        const isMultiRange = wantedSet && wantedSet.size > 1;
+        const displayItems = isMultiRange ? allItems.filter(it => wantedSet.has(it.verse)) : allItems;
+        const displayHeading = isMultiRange ? formatSingleVerseRef(bookIdx, chapter, String(verseSpec).trim(), mode) : chapterHeading;
+
+        renderBibleVerseCards(displayItems, displayHeading, singleVerse, allItems);
+
+        if (autoStage) {
+            stageChapterAndSelectVerse(
+                isMultiRange ? displayItems : allItems,
+                displayHeading,
+                isMultiRange ? displayItems[0]?.verse : singleVerse,
+                false
+            );
         }
     } catch (e) {
-        console.error('Bible API fetch failed:', e);
+        console.error('Bible CDN fetch failed:', e);
         bibleVerseResults.innerHTML = `<div class="lyrics-status-box lyrics-status-box--error">Could not load scripture (${escapeHtml(e.message)}). Check your internet connection or use Manual Quick Display below.</div>`;
     } finally {
         if (bibleSearchBtn) bibleSearchBtn.disabled = false;
@@ -1834,36 +1968,41 @@ async function loadBiblePassage(bookIdx, chapterNum, verseSpec = '') {
 
 async function searchBibleKeyword(query) {
     const mode = bibleTranslation?.value || 'ta';
-    const slug = getBollsTranslationSlug(mode === 'both' ? 'ta' : mode);
+    const slug = getBollsStaticSlug(mode === 'both' ? 'ta' : mode);
     if (bibleVerseResults) {
-        bibleVerseResults.innerHTML = `<div class="lyrics-status-box">Searching "${escapeHtml(query)}"...</div>`;
+        bibleVerseResults.innerHTML = `<div class="lyrics-status-box">Searching "${escapeHtml(query)}"...${fullBibleStaticCache.has(slug) ? '' : '<br><small style="opacity:0.75;">Loading full Bible index once for fast offline search...</small>'}</div>`;
     }
     if (bibleSearchBtn) bibleSearchBtn.disabled = true;
 
     try {
-        const url = `${BOLLS_API_BASE}/v2/find/${slug}?search=${encodeURIComponent(query)}&limit=25`;
-        const res = await fetch(url);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-        const rows = Array.isArray(data.results) ? data.results : [];
+        const allVerses = await fetchFullStaticTranslation(slug);
+        const lowQ = query.toLowerCase();
+        const matches = [];
+        let total = 0;
 
-        const items = rows.map(r => {
-            const bIdx = Math.max(0, Math.min(65, Number(r.book) - 1));
-            const cleanTxt = cleanBibleVerseText(r.text);
-            const ref = formatSingleVerseRef(bIdx, r.chapter, r.verse, mode === 'both' ? 'ta' : mode);
-            return {
-                ref,
-                primaryText: cleanTxt,
-                secondaryText: '',
-                slideText: cleanTxt
-            };
-        });
+        for (let i = 0; i < allVerses.length; i++) {
+            const row = allVerses[i];
+            const cleanTxt = cleanBibleVerseText(row.text);
+            if (cleanTxt.toLowerCase().includes(lowQ)) {
+                total++;
+                if (matches.length < 40) {
+                    const bIdx = Math.max(0, Math.min(65, Number(row.book) - 1));
+                    matches.push({
+                        verse: Number(row.verse),
+                        ref: formatSingleVerseRef(bIdx, row.chapter, row.verse, mode === 'both' ? 'ta' : mode),
+                        primaryText: cleanTxt,
+                        secondaryText: '',
+                        slideText: cleanTxt
+                    });
+                }
+            }
+        }
 
-        const label = `Results for "${query}"${data.total ? ` (${data.total} total)` : ''}`;
-        renderBibleVerseCards(items, label);
+        const label = `Results for "${query}" (${total} total${total > 40 ? ', showing first 40' : ''})`;
+        renderBibleVerseCards(matches, label, null, null);
     } catch (e) {
         console.error('Bible keyword search failed:', e);
-        bibleVerseResults.innerHTML = `<div class="lyrics-status-box lyrics-status-box--error">Search failed (${escapeHtml(e.message)}). Try a reference like "John 3:16" or check your connection.</div>`;
+        bibleVerseResults.innerHTML = `<div class="lyrics-status-box lyrics-status-box--error">Search failed (${escapeHtml(e.message)}). Try picking Book → Chapter → Verse directly above.</div>`;
     } finally {
         if (bibleSearchBtn) bibleSearchBtn.disabled = false;
     }
@@ -1872,40 +2011,81 @@ async function searchBibleKeyword(query) {
 function handleBibleSearch() {
     const raw = (bibleSearchInput?.value || '').trim();
     if (!raw) {
-        // Use Book + Chapter + Verse dropdowns directly
         const idx = parseInt(bibleBookSelect?.value ?? '42', 10);
-        const ch = bibleChapterInput?.value || '1';
-        const vs = bibleVerseInput?.value || '';
-        loadBiblePassage(idx, ch, vs);
+        const ch = bibleChapterSelect?.value || '1';
+        const vs = bibleVerseSelect?.value || '';
+        loadBiblePassage(idx, ch, vs, true);
         return;
     }
 
-    // Match references like "John 3:16", "1 John 4:8", "சங்.23:1-6", "யோவான் 3:16,18", "Ps 23"
+    // Parse references like "John 3:16", "1 John 4:8", "சங்.23:1-6", "யோவான் 3:16,18", "Ps 23"
     const match = raw.match(/^([1-3]?\s*[^\d:\.]+?)\.?\s*(\d+)(?:\s*:\s*([\d,\-\s]+))?$/);
     if (match) {
         const foundIdx = findBookIndexByQuery(match[1]);
         if (foundIdx !== -1) {
             if (bibleBookSelect) bibleBookSelect.value = String(foundIdx);
-            if (bibleChapterInput) bibleChapterInput.value = match[2];
-            if (bibleVerseInput) bibleVerseInput.value = (match[3] || '').trim();
-            updateComputedBibleRef();
-            loadBiblePassage(foundIdx, match[2], (match[3] || '').trim());
+            populateBibleChapters(foundIdx, match[2]);
+            loadBiblePassage(foundIdx, match[2], (match[3] || '').trim(), true);
             return;
         }
     }
 
-    // Otherwise perform live keyword search across the Bible!
     searchBibleKeyword(raw);
+}
+
+// ── Cascading Dropdown Events: instant Book → Chapter → Verse flow! ──
+if (bibleTranslation) {
+    bibleTranslation.addEventListener('change', () => {
+        const currentBook = bibleBookSelect?.value || '42';
+        const currentCh = bibleChapterSelect?.value || '3';
+        const currentVs = bibleVerseSelect?.value || '';
+        populateBibleBooks(currentBook);
+        populateBibleChapters(parseInt(currentBook, 10), currentCh);
+        loadBiblePassage(parseInt(currentBook, 10), currentCh, currentVs, true);
+    });
+}
+
+if (bibleBookSelect) {
+    bibleBookSelect.addEventListener('change', () => {
+        const idx = parseInt(bibleBookSelect.value, 10) || 0;
+        if (bibleSearchInput) bibleSearchInput.value = '';
+        populateBibleChapters(idx, '1');
+        loadBiblePassage(idx, '1', '', true);
+    });
+}
+
+if (bibleChapterSelect) {
+    bibleChapterSelect.addEventListener('change', () => {
+        const idx = parseInt(bibleBookSelect?.value ?? '42', 10);
+        const ch = bibleChapterSelect.value || '1';
+        if (bibleSearchInput) bibleSearchInput.value = '';
+        loadBiblePassage(idx, ch, '', true);
+    });
+}
+
+if (bibleVerseSelect) {
+    bibleVerseSelect.addEventListener('change', () => {
+        const idx = parseInt(bibleBookSelect?.value ?? '42', 10);
+        const ch = bibleChapterSelect?.value || '1';
+        const vs = bibleVerseSelect.value;
+        updateComputedBibleRef();
+
+        if (currentBibleChapterItems.length > 0 && currentBibleChapterHeading === formatSingleVerseRef(idx, ch, '')) {
+            stageChapterAndSelectVerse(currentBibleChapterItems, currentBibleChapterHeading, vs === '' ? null : vs, false);
+        } else {
+            loadBiblePassage(idx, ch, vs, true);
+        }
+    });
 }
 
 if (bibleSearchBtn) bibleSearchBtn.addEventListener('click', handleBibleSearch);
 if (bibleLoadChapterBtn) {
     bibleLoadChapterBtn.addEventListener('click', () => {
         const idx = parseInt(bibleBookSelect?.value ?? '42', 10);
-        const ch = bibleChapterInput?.value || '1';
-        if (bibleVerseInput) bibleVerseInput.value = '';
-        updateComputedBibleRef();
-        loadBiblePassage(idx, ch, '');
+        const ch = bibleChapterSelect?.value || '1';
+        if (bibleSearchInput) bibleSearchInput.value = '';
+        if (bibleVerseSelect) bibleVerseSelect.value = '';
+        loadBiblePassage(idx, ch, '', true);
     });
 }
 if (bibleSearchInput) {
@@ -1916,15 +2096,6 @@ if (bibleSearchInput) {
         }
     });
 }
-[bibleChapterInput, bibleVerseInput].forEach(inp => {
-    inp?.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') {
-            e.preventDefault();
-            const idx = parseInt(bibleBookSelect?.value ?? '42', 10);
-            loadBiblePassage(idx, bibleChapterInput?.value || '1', bibleVerseInput?.value || '');
-        }
-    });
-});
 
 function sendQuickBibleVerse(pushLive = false) {
     const text = (bibleQuickText?.value || '').trim();
@@ -1935,7 +2106,7 @@ function sendQuickBibleVerse(pushLive = false) {
     }
     const ref = getFormattedBibleRef();
     const slides = text.split(/\n\s*\n/).filter(s => s.trim()).map(s => s.trim());
-    loadTempPresentation(ref, slides, 'bible', ref);
+    loadTempPresentation(ref, slides, 'bible', ref, slides.map(() => ref));
     presentSlide(0, slides[0], ref);
     if (pushLive) goLive();
 }
@@ -1957,7 +2128,7 @@ if (bibleSaveBtn) {
     });
 }
 
-populateBibleBooks();
+populateBibleBooks('42');
 
 // ═══════════════════════════════════════════════
 //  Nav Tabs, Popups & Header Utilities

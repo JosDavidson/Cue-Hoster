@@ -20,15 +20,15 @@
 *   **Quick Color Presets & Keyboard Shortcuts**: One-click dark worship gradients, high-contrast text color swatches, folder item counts, search clear button, and a `?` keyboard shortcuts popover.
 
 ### 2. Live Tamil O.V. BSI Bible Integration (`Bible` Tab)
-*   Powered by the free, CORS-enabled **[bolls.life](https://bolls.life/) API** (zero API key required, works directly on GitHub Pages):
+*   Powered by fast, CORS-enabled, zero-rate-limit **jsDelivr CDN** JSON books (`aruljohn/Bible-tamil` & `aruljohn/Bible-kjv`) with **`bolls.life` static archives** (`TAMOVR` & full-Bible keyword search):
     *   **Tamil O.V. BSI (`TBSI`)** — Classic Tamil Old Version Bible (default)
     *   **Tamil O.V. Revised (`TAMOVR`)** — பரிசுத்த வேதாகமம் O.V.
-    *   **English (`KJV`)** — King James Version (automatically strips Strong's tags)
+    *   **English (`KJV`)** — King James Version
     *   **Bilingual (`TBSI` + `KJV`)** — Displays Tamil and English together on one slide
-*   **Smart Reference & Keyword Search**: Search by reference (e.g. `John 3:16`, `யோவான் 3:16`, `சங்.23:1-6`, `Ps 23`), browse all 66 books (Tamil & English), load full chapters, or search Tamil/English keywords.
-*   **Direct-to-Projector Flow**: Click any verse to preview, double-click to go live with its formatted reference pill on the projector, **Load All** verses onto the stage (one slide per verse with per-slide references), or save passages directly to your Library.
+*   **Instant Cascading Pickers**: Select **Book → Chapter → Verse** directly with dynamic chapter & verse dropdowns (all 66 books / 1,189 chapters). Picking a book fetches it once from CDN so switching chapters and verses is instantaneous.
+*   **Smart Reference & Keyword Search**: Search by reference (e.g. `John 3:16`, `யோவான் 3:16`, `சங்.23:1-6`, `Ps 23`) or search Tamil/English keywords across the entire Bible.
+*   **Direct-to-Projector Flow**: Selecting a chapter loads it onto the main slide stage (1 slide per verse with per-slide references), selecting a verse jumps straight to Preview, and double-clicking goes live with the formatted reference pill.
 *   **Offline Fallback**: Collapsible **Manual Quick Display** box for pasting verses when offline.
-*   **Chapter Caching**: Fetched chapters are cached in memory during the session for instant verse switching without extra API requests.
 
 ### 3. Tamil Song Lyrics Search (`Lyrics` Tab)
 *   Moved the `tamilchristiansongs.in` lyrics search directly into a dedicated sidebar tab (while keeping the expanded modal view).

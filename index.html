@@ -112,22 +112,26 @@
                             placeholder="Ref or word (e.g. யோவான் 3:16, சமாதானம்)">
                     </div>
 
-                    <div class="bible-picker-grid">
-                        <div class="tool-field bible-book-field">
+                    <div class="bible-picker-stack">
+                        <div class="tool-field">
                             <label for="bibleBookSelect" class="tool-label">Book</label>
                             <select id="bibleBookSelect" class="sidebar-select">
                                 <!-- 66 books populated by JS -->
                             </select>
                         </div>
-                        <div class="tool-field">
-                            <label for="bibleChapterInput" class="tool-label">Ch</label>
-                            <input type="number" id="bibleChapterInput" class="sidebar-input" min="1" max="150"
-                                value="3" placeholder="Ch">
-                        </div>
-                        <div class="tool-field">
-                            <label for="bibleVerseInput" class="tool-label">Verse</label>
-                            <input type="text" id="bibleVerseInput" class="sidebar-input" value="16"
-                                placeholder="16 / 1-5">
+                        <div class="bible-picker-row">
+                            <div class="tool-field">
+                                <label for="bibleChapterSelect" class="tool-label">Chapter</label>
+                                <select id="bibleChapterSelect" class="sidebar-select">
+                                    <!-- Chapters populated dynamically for selected book -->
+                                </select>
+                            </div>
+                            <div class="tool-field">
+                                <label for="bibleVerseSelect" class="tool-label">Verse</label>
+                                <select id="bibleVerseSelect" class="sidebar-select">
+                                    <!-- Verses populated dynamically for selected chapter -->
+                                </select>
+                            </div>
                         </div>
                     </div>
 
@@ -138,13 +142,13 @@
                                 <circle cx="11" cy="11" r="8"></circle>
                                 <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
                             </svg>
-                            Find Verse
+                            Search / Load
                         </button>
                         <button id="bibleLoadChapterBtn" class="tool-secondary-btn tool-secondary-btn--compact"
-                            title="Load entire chapter">Chapter</button>
+                            title="Load entire chapter onto slide stage">Stage All</button>
                     </div>
                     <div class="tool-meta-note">
-                        Source: bolls.life (Tamil O.V. BSI / TBSI &amp; KJV) · Leave Verse blank for full chapter
+                        Fast CDN (Tamil O.V. BSI &amp; KJV) · Pick Book → Chapter → Verse to present directly
                     </div>
                 </div>
 

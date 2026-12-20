@@ -3033,3 +3033,20 @@ button { font-family: inherit; cursor: pointer; }
     border-top: 1px solid var(--border);
     border-radius: 0;
 }
+
+/* Cascading Book / Chapter / Verse Selectors */
+.bible-picker-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+.bible-picker-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 7px;
+}
+.bible-verse-card.is-selected {
+    border-color: var(--accent);
+    background: var(--accent-light);
+    box-shadow: var(--shadow-accent);
+}
