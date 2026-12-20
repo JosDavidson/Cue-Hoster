@@ -1098,6 +1098,14 @@ function switchSidebarTab(tabName) {
         const ch = bibleChapterSelect?.value || '3';
         loadBiblePassage(idx, ch, '', false);
     }
+
+    if (tabName === 'lyrics' && typeof ensureTamilSongsLoaded === 'function') {
+        ensureTamilSongsLoaded().then(() => {
+            if (lyricsSearchResults && !lyricsSearchResults.dataset.loaded) {
+                renderSidebarLyricsSearch();
+            }
+        });
+    }
 }
 
 sidebarTabs.forEach(tab => {
@@ -2648,11 +2656,15 @@ function saveSettings(silent = false) {
 saveSettingsBtn.addEventListener('click', () => saveSettings(false));
 
 // ═══════════════════════════════════════════════
-//  Online Tamil Song Lyrics Search (Shared Logic)
+//  Tamil Christian Song Lyrics Database (1,129 songs, Apache 2.0)
+//  Source: mcruncher/worshipsongs-db-dev → tamil_songs.json
 // ═══════════════════════════════════════════════
 const lyricsSearchInput   = document.getElementById('lyricsSearchInput');
 const lyricsSearchBtn     = document.getElementById('lyricsSearchBtn');
 const lyricsSearchResults = document.getElementById('lyricsSearchResults');
+const lyricsDisplayMode   = document.getElementById('lyricsDisplayMode');
+const lyricsBookFilter    = document.getElementById('lyricsBookFilter');
+const lyricsStatusPill    = document.getElementById('lyricsStatusPill');
 
 const searchOnlineModal    = document.getElementById('searchOnlineModal');
 const closeSearchOnlineBtn = document.getElementById('closeSearchOnlineBtn');
@@ -2660,123 +2672,191 @@ const onlineSearchInput    = document.getElementById('onlineSearchInput');
 const doOnlineSearchBtn    = document.getElementById('doOnlineSearchBtn');
 const onlineSearchResults  = document.getElementById('onlineSearchResults');
 
-async function performLyricsSearch(term, resultsEl, triggerBtn, onSongSelect) {
-    const cleanTerm = term.trim();
-    if (!cleanTerm) {
-        showToast('Enter a song name to search');
-        return;
+let tamilSongsDB = null;
+let tamilSongsLoadPromise = null;
+let lyricsSearchTimer = null;
+let lastLoadedDbSong = null;
+
+async function ensureTamilSongsLoaded() {
+    if (tamilSongsDB) return tamilSongsDB;
+    if (tamilSongsLoadPromise) return tamilSongsLoadPromise;
+
+    tamilSongsLoadPromise = (async () => {
+        if (lyricsSearchResults && !lyricsSearchResults.dataset.loaded) {
+            lyricsSearchResults.innerHTML = '<div class="lyrics-status-box">Loading 1,129 Tamil worship songs...</div>';
+        }
+        try {
+            const res = await fetch('tamil_songs.json');
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const data = await res.json();
+            if (!Array.isArray(data)) throw new Error('Invalid songs database');
+            tamilSongsDB = data;
+            if (lyricsStatusPill) {
+                lyricsStatusPill.textContent = `${data.length.toLocaleString()} Live`;
+            }
+            populateLyricsSongbooks(data);
+            return data;
+        } catch (err) {
+            console.error('Failed to load tamil_songs.json:', err);
+            tamilSongsLoadPromise = null;
+            if (lyricsSearchResults) {
+                lyricsSearchResults.innerHTML = `
+                    <div class="lyrics-status-box lyrics-status-box--error">
+                        Could not load tamil_songs.json (${escapeHtml(err.message)}).
+                        <div style="margin-top:8px;">
+                            <button type="button" class="tool-secondary-btn" onclick="openManualLyricsFallback()">Paste Lyrics Manually</button>
+                        </div>
+                    </div>`;
+            }
+            return null;
+        }
+    })();
+
+    return tamilSongsLoadPromise;
+}
+
+function populateLyricsSongbooks(songs) {
+    if (!lyricsBookFilter) return;
+    const counts = new Map();
+    songs.forEach(s => {
+        const b = s.book || 'Other Tamil Songs';
+        counts.set(b, (counts.get(b) || 0) + 1);
+    });
+    const prev = lyricsBookFilter.value;
+    lyricsBookFilter.innerHTML = `<option value="">All Songbooks (${songs.length})</option>`;
+    [...counts.entries()]
+        .sort((a, b) => b[1] - a[1])
+        .forEach(([name, count]) => {
+            const opt = document.createElement('option');
+            opt.value = name;
+            opt.textContent = `${name} (${count})`;
+            lyricsBookFilter.appendChild(opt);
+        });
+    if ([...counts.keys()].includes(prev)) lyricsBookFilter.value = prev;
+}
+
+function buildSongSlides(song, mode) {
+    const taSlides = song.slides || [];
+    const roSlides = song.roman || [];
+    if (mode === 'roman') {
+        return roSlides.length > 0 ? roSlides : taSlides;
+    }
+    if (mode === 'both' && roSlides.length > 0) {
+        const len = Math.max(taSlides.length, roSlides.length);
+        const combined = [];
+        for (let i = 0; i < len; i++) {
+            const ta = taSlides[i] || '';
+            const ro = roSlides[i] || '';
+            if (ta && ro) combined.push(`${ta}\n\n${ro}`);
+            else combined.push(ta || ro);
+        }
+        return combined;
+    }
+    return taSlides;
+}
+
+function filterTamilSongs(query, bookFilter = '') {
+    if (!tamilSongsDB) return { items: [], total: 0 };
+    const q = (query || '').trim().toLowerCase();
+
+    const matches = [];
+    for (let i = 0; i < tamilSongsDB.length; i++) {
+        const song = tamilSongsDB[i];
+        const songBook = song.book || 'Other Tamil Songs';
+        if (bookFilter && songBook !== bookFilter) continue;
+
+        if (!q) {
+            matches.push({ song, score: 0 });
+            continue;
+        }
+
+        const taTitle = (song.ta || '').toLowerCase();
+        const enTitle = (song.en || '').toLowerCase();
+        const author = (song.author || '').toLowerCase();
+
+        if (taTitle.startsWith(q) || enTitle.startsWith(q)) {
+            matches.push({ song, score: 3 });
+        } else if (taTitle.includes(q) || enTitle.includes(q) || author.includes(q) || songBook.toLowerCase().includes(q)) {
+            matches.push({ song, score: 2 });
+        } else if ((song.slides && song.slides.some(s => s.toLowerCase().includes(q))) ||
+                   (song.roman && song.roman.some(s => s.toLowerCase().includes(q)))) {
+            matches.push({ song, score: 1 });
+        }
     }
 
-    const originalLabel = triggerBtn.textContent;
-    triggerBtn.textContent = 'Searching...';
-    triggerBtn.disabled = true;
-    resultsEl.innerHTML = '<div class="lyrics-status-box">Searching tamilchristiansongs.in...</div>';
+    if (q) matches.sort((a, b) => b.score - a.score);
+    return {
+        items: matches.slice(0, 60).map(m => m.song),
+        total: matches.length
+    };
+}
 
-    try {
-        const url = `https://tamilchristiansongs.in/?s=${encodeURIComponent(cleanTerm)}`;
-        const proxyUrl = `https://corsproxy.io/?${encodeURIComponent(url)}`;
+function renderSongResultCards(resultsEl, items, total, query, onSelectSong) {
+    if (!resultsEl) return;
+    resultsEl.dataset.loaded = 'true';
+    resultsEl.innerHTML = '';
 
-        const res = await fetch(proxyUrl);
-        if (!res.ok) throw new Error(`Proxy returned status ${res.status}`);
-
-        const html = await res.text();
-        const parser = new DOMParser();
-        const doc = parser.parseFromString(html, 'text/html');
-
-        const links = [];
-        const resultElements = doc.querySelectorAll('article, .post, .entry');
-
-        if (resultElements.length > 0) {
-            resultElements.forEach(el => {
-                const a = el.querySelector('h2 a, .entry-title a, a[rel="bookmark"]');
-                if (a && a.href && a.textContent.trim()) {
-                    let cleanUrl = a.href;
-                    if (cleanUrl.includes('corsproxy.io')) cleanUrl = decodeURIComponent(cleanUrl.split('?')[1]);
-                    links.push({ title: a.textContent.trim(), url: cleanUrl });
-                }
-            });
-        }
-
-        if (links.length === 0) {
-            doc.querySelectorAll('h2 a, h3 a').forEach(a => {
-                if (a.href && !a.href.includes('#') && a.textContent.trim().length > 5) {
-                    let cleanUrl = a.href;
-                    if (cleanUrl.includes('corsproxy.io')) cleanUrl = decodeURIComponent(cleanUrl.split('?')[1]);
-                    links.push({ title: a.textContent.trim(), url: cleanUrl });
-                }
-            });
-        }
-
-        const seen = new Set();
-        const uniqueLinks = links.filter(l => {
-            if (seen.has(l.url) || l.url.includes('/category/') || l.url.includes('/tag/') || l.url.includes('/author/')) return false;
-            seen.add(l.url);
-            return true;
-        });
-
-        if (uniqueLinks.length === 0) {
-            resultsEl.innerHTML = '<div class="lyrics-status-box">No results found. Try a different Tamil or English keyword.</div>';
-        } else {
-            resultsEl.innerHTML = '';
-            uniqueLinks.forEach(link => {
-                const btn = document.createElement('button');
-                btn.type = 'button';
-                btn.className = 'lyrics-result-item';
-                btn.innerHTML = `
-                    <span class="lyrics-result-title">${escapeHtml(link.title)}</span>
-                    <span class="lyrics-result-sub">Click to load stanzas</span>
-                `;
-                btn.onclick = () => onSongSelect(link.url, link.title);
-                resultsEl.appendChild(btn);
-            });
-        }
-    } catch (e) {
-        console.error('Search error:', e);
+    if (total === 0) {
         resultsEl.innerHTML = `
-            <div class="lyrics-status-box lyrics-status-box--error">
-                Could not fetch online results (${escapeHtml(e.message)}).
+            <div class="lyrics-status-box">
+                No Tamil songs matched "${escapeHtml(query)}".
                 <div style="margin-top:8px;">
                     <button type="button" class="tool-secondary-btn" onclick="openManualLyricsFallback()">Paste Lyrics Manually</button>
                 </div>
             </div>`;
+        return;
     }
 
-    triggerBtn.textContent = originalLabel;
-    triggerBtn.disabled = false;
+    const header = document.createElement('div');
+    header.className = 'bible-results-toolbar';
+    header.innerHTML = `<span class="bible-results-count">${total.toLocaleString()} song${total === 1 ? '' : 's'}${total > 60 ? ' (showing top 60)' : ''}</span>`;
+    resultsEl.appendChild(header);
+
+    items.forEach(song => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'lyrics-result-item';
+        const slideCount = (song.slides || []).length;
+        btn.innerHTML = `
+            <span class="lyrics-result-title">${escapeHtml(song.ta)}</span>
+            ${song.en ? `<span class="lyrics-result-en">${escapeHtml(song.en)}</span>` : ''}
+            <span class="lyrics-result-meta">
+                ${song.book ? `<span class="lyrics-book-badge">${escapeHtml(song.book)}</span>` : ''}
+                <span class="lyrics-slides-count">${slideCount} slide${slideCount === 1 ? '' : 's'}${song.author ? ` · ${escapeHtml(song.author)}` : ''}</span>
+            </span>
+        `;
+        btn.onclick = () => onSelectSong(song, false);
+        btn.ondblclick = () => onSelectSong(song, true);
+        resultsEl.appendChild(btn);
+    });
 }
 
-async function fetchLyricsStanzas(url, resultsEl) {
-    resultsEl.innerHTML = '<div class="lyrics-status-box">Loading song lyrics...</div>';
-    const proxyUrl = `https://corsproxy.io/?${encodeURIComponent(url)}`;
-    const res = await fetch(proxyUrl);
-    if (!res.ok) throw new Error(`Proxy returned status ${res.status}`);
-
-    const html = await res.text();
-    const parser = new DOMParser();
-    const doc = parser.parseFromString(html, 'text/html');
-
-    const contentDiv = doc.querySelector('.entry-content, .post-content, article');
-    if (!contentDiv) throw new Error("Lyrics content not found on the page.");
-
-    contentDiv.querySelectorAll('script, style, .sharedaddy, .wpcnt, .jp-relatedposts').forEach(el => el.remove());
-
-    let lyrics = [];
-    const paragraphs = contentDiv.querySelectorAll('p, h2, h3');
-    if (paragraphs.length > 0) {
-        paragraphs.forEach(p => {
-            const text = p.innerText.trim();
-            if (text && text.length > 5 && !text.includes('Share this') && !text.includes('Related')) {
-                lyrics.push(text);
-            }
-        });
+function loadSongOntoStage(song, pushLive = false) {
+    lastLoadedDbSong = song;
+    const mode = lyricsDisplayMode?.value || 'ta';
+    const slides = buildSongSlides(song, mode);
+    if (!slides.length) {
+        showToast('No readable lyrics found for this song');
+        return;
     }
-    if (lyrics.length === 0) {
-        const allText = contentDiv.innerText.trim();
-        if (allText) {
-            lyrics = allText.split(/\n\s*\n/).map(s => s.trim()).filter(Boolean);
-        }
+    loadTempPresentation(song.ta, slides, 'lyrics', '');
+    presentSlide(0, slides[0], '');
+    if (pushLive) {
+        goLive();
+    } else {
+        showToast(`Loaded "${song.ta}" (${slides.length} slides) — click Go Live or double-click a slide`);
     }
-    return lyrics;
+}
+
+async function renderSidebarLyricsSearch() {
+    const dbReady = await ensureTamilSongsLoaded();
+    if (!dbReady || !lyricsSearchResults) return;
+    const query = lyricsSearchInput?.value || '';
+    const book = lyricsBookFilter?.value || '';
+    const { items, total } = filterTamilSongs(query, book);
+    renderSongResultCards(lyricsSearchResults, items, total, query, (song, pushLive) => {
+        loadSongOntoStage(song, pushLive);
+    });
 }
 
 function openManualLyricsFallback() {
@@ -2785,40 +2865,34 @@ function openManualLyricsFallback() {
         : (lyricsSearchInput?.value.trim() || '');
     searchOnlineModal.classList.add('hidden');
     openModal();
-    if (prefillTitle) {
-        customTitleInput.value = prefillTitle;
-    }
+    if (prefillTitle) customTitleInput.value = prefillTitle;
 }
 window.openManualLyricsFallback = openManualLyricsFallback;
 
-// Sidebar Lyrics Tab handlers (loads stanzas directly onto stage for instant projection!)
-if (lyricsSearchBtn && lyricsSearchInput && lyricsSearchResults) {
-    const runSidebarLyricsSearch = () => {
-        performLyricsSearch(lyricsSearchInput.value, lyricsSearchResults, lyricsSearchBtn, async (url, title) => {
-            try {
-                const lyrics = await fetchLyricsStanzas(url, lyricsSearchResults);
-                if (!lyrics.length) throw new Error('No readable lyrics found.');
-                loadTempPresentation(title, lyrics, 'lyrics', '');
-                lyricsSearchResults.innerHTML = `
-                    <div class="tool-ready-card">
-                        <div class="tool-ready-title">${escapeHtml(title)}</div>
-                        <p class="tool-ready-text">Loaded ${lyrics.length} slide(s) onto the stage. Click any slide to preview or double-click to project live.</p>
-                        <button type="button" class="tool-secondary-btn" onclick="openSaveCurrentTemp()">Save to Library</button>
-                    </div>`;
-                showToast(`Loaded "${title}" — ready to project!`);
-            } catch (e) {
-                console.error('Fetch error:', e);
-                lyricsSearchResults.innerHTML = `<div class="lyrics-status-box lyrics-status-box--error">Error loading lyrics: ${escapeHtml(e.message)}</div>`;
-            }
-        });
-    };
-
-    lyricsSearchBtn.addEventListener('click', runSidebarLyricsSearch);
+if (lyricsSearchBtn) lyricsSearchBtn.addEventListener('click', renderSidebarLyricsSearch);
+if (lyricsSearchInput) {
+    lyricsSearchInput.addEventListener('input', () => {
+        if (lyricsSearchTimer) clearTimeout(lyricsSearchTimer);
+        lyricsSearchTimer = setTimeout(renderSidebarLyricsSearch, 80);
+    });
     lyricsSearchInput.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') {
             e.preventDefault();
-            runSidebarLyricsSearch();
+            renderSidebarLyricsSearch();
         }
+    });
+}
+if (lyricsBookFilter) lyricsBookFilter.addEventListener('change', renderSidebarLyricsSearch);
+if (lyricsDisplayMode) {
+    lyricsDisplayMode.addEventListener('change', () => {
+        if (tempPresentation && tempPresentation.source === 'lyrics' && lastLoadedDbSong) {
+            const slides = buildSongSlides(lastLoadedDbSong, lyricsDisplayMode.value);
+            if (slides.length) {
+                loadTempPresentation(lastLoadedDbSong.ta, slides, 'lyrics', '');
+                presentSlide(0, slides[0], '');
+            }
+        }
+        showToast(`Lyrics mode: ${lyricsDisplayMode.options[lyricsDisplayMode.selectedIndex].text}`);
     });
 }
 
@@ -2829,12 +2903,23 @@ window.openSaveCurrentTemp = () => {
     customContentInput.value = tempPresentation.slides.join('\n\n');
 };
 
-// Expanded Search Online Modal handlers (preserves #searchOnlineBtn behavior)
+// Expanded Search Modal (uses the same instant 1,129 Tamil songs DB)
+async function renderModalLyricsSearch() {
+    const dbReady = await ensureTamilSongsLoaded();
+    if (!dbReady || !onlineSearchResults) return;
+    const query = onlineSearchInput?.value || '';
+    const { items, total } = filterTamilSongs(query, '');
+    renderSongResultCards(onlineSearchResults, items, total, query, (song, pushLive) => {
+        searchOnlineModal.classList.add('hidden');
+        loadSongOntoStage(song, pushLive);
+    });
+}
+
 if (searchOnlineBtn) {
     searchOnlineBtn.addEventListener('click', () => {
         onlineSearchInput.value = lyricsSearchInput?.value || '';
-        onlineSearchResults.innerHTML = '<div class="modal-results-empty">Results will appear here</div>';
         searchOnlineModal.classList.remove('hidden');
+        renderModalLyricsSearch();
         setTimeout(() => onlineSearchInput.focus(), 50);
     });
 }
@@ -2842,25 +2927,15 @@ if (searchOnlineBtn) {
 closeSearchOnlineBtn.addEventListener('click', () => searchOnlineModal.classList.add('hidden'));
 searchOnlineModal.addEventListener('click', (e) => { if (e.target === searchOnlineModal) searchOnlineModal.classList.add('hidden'); });
 
-const runModalLyricsSearch = () => {
-    performLyricsSearch(onlineSearchInput.value, onlineSearchResults, doOnlineSearchBtn, async (url, title) => {
-        try {
-            const lyrics = await fetchLyricsStanzas(url, onlineSearchResults);
-            searchOnlineModal.classList.add('hidden');
-            loadTempPresentation(title, lyrics, 'lyrics', '');
-            showToast(`Loaded "${title}" — click Save to Library to keep it`);
-        } catch (e) {
-            console.error('Fetch error:', e);
-            onlineSearchResults.innerHTML = `<div class="lyrics-status-box lyrics-status-box--error">Error fetching lyrics: ${escapeHtml(e.message)}</div>`;
-        }
-    });
-};
-
-doOnlineSearchBtn.addEventListener('click', runModalLyricsSearch);
+doOnlineSearchBtn.addEventListener('click', renderModalLyricsSearch);
+onlineSearchInput.addEventListener('input', () => {
+    if (lyricsSearchTimer) clearTimeout(lyricsSearchTimer);
+    lyricsSearchTimer = setTimeout(renderModalLyricsSearch, 80);
+});
 onlineSearchInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {
         e.preventDefault();
-        runModalLyricsSearch();
+        renderModalLyricsSearch();
     }
 });
 

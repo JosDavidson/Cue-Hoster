@@ -189,20 +189,34 @@
                 </div>
             </div>
 
-            <!-- ── TAB 3: Tamil Song Lyrics Search ── -->
+            <!-- ── TAB 3: Tamil Song Lyrics Search (1,129 Songs DB) ── -->
             <div class="sidebar-panel hidden" id="tabPanelLyrics" role="tabpanel">
                 <div class="sidebar-tool-section">
                     <div class="tool-header-row">
                         <span class="tool-section-label">Tamil Song Lyrics</span>
-                        <button id="searchOnlineBtn" class="tool-link-btn" title="Open in larger window">
-                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                stroke-width="2">
-                                <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
-                                <polyline points="15 3 21 3 21 9"></polyline>
-                                <line x1="10" y1="14" x2="21" y2="3"></line>
-                            </svg>
-                            Expand
-                        </button>
+                        <div style="display:flex;align-items:center;gap:6px;">
+                            <span id="lyricsStatusPill" class="status-pill status-pill--live">1,129 Live</span>
+                            <button id="searchOnlineBtn" class="tool-link-btn" title="Open in larger window">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="2">
+                                    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                                    <polyline points="15 3 21 3 21 9"></polyline>
+                                    <line x1="10" y1="14" x2="21" y2="3"></line>
+                                </svg>
+                                Expand
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="lyrics-filter-row">
+                        <select id="lyricsDisplayMode" class="sidebar-select" title="Lyrics Display Language">
+                            <option value="ta">தமிழ் Only</option>
+                            <option value="roman">Tanglish Only</option>
+                            <option value="both">தமிழ் + Tanglish</option>
+                        </select>
+                        <select id="lyricsBookFilter" class="sidebar-select" title="Filter by Songbook">
+                            <option value="">All Songbooks</option>
+                        </select>
                     </div>
 
                     <div class="lyrics-search-row">
@@ -213,13 +227,13 @@
                                 <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
                             </svg>
                             <input type="text" id="lyricsSearchInput"
-                                placeholder="Song name (Tamil or English)...">
+                                placeholder="Title or lyrics (Tamil / Tanglish)...">
                         </div>
                         <button id="lyricsSearchBtn" class="tool-primary-btn tool-primary-btn--compact">Search</button>
                     </div>
 
                     <div class="tool-meta-note">
-                        Source: tamilchristiansongs.in · Click a song to load stanzas directly
+                        Open-source Tamil worship DB (Apache 2.0) · Click to stage, double-click to go live
                     </div>
                 </div>
 
@@ -234,10 +248,10 @@
                                     <circle cx="18" cy="16" r="3"></circle>
                                 </svg>
                             </div>
-                            <div class="tool-ready-title">Search Tamil Songs</div>
+                            <div class="tool-ready-title">1,129 Tamil Christian Songs</div>
                             <p class="tool-ready-text">
-                                Find lyrics and load them straight into the slide stage to project live, or save them
-                                into any folder for later.
+                                Includes Jebathotta Jeyageethangal, Seyalveerar Geethangal, Keerthanaigal &amp; more.
+                                Search in Tamil or Tanglish — works offline too!
                             </p>
                         </div>
                     </div>

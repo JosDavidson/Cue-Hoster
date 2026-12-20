@@ -30,10 +30,11 @@
 *   **Direct-to-Projector Flow**: Selecting a chapter loads it onto the main slide stage (1 slide per verse with per-slide references), selecting a verse jumps straight to Preview, and double-clicking goes live with the formatted reference pill.
 *   **Offline Fallback**: Collapsible **Manual Quick Display** box for pasting verses when offline.
 
-### 3. Tamil Song Lyrics Search (`Lyrics` Tab)
-*   Moved the `tamilchristiansongs.in` lyrics search directly into a dedicated sidebar tab (while keeping the expanded modal view).
-*   Click a song result to load its stanzas straight onto the slide stage for immediate live projection, or click **Save to Library** to store it in any folder.
-*   Includes a manual-paste fallback if the online proxy is unavailable.
+### 3. Built-in Tamil Christian Song Lyrics Database (`Lyrics` Tab)
+*   Replaced the blocked `corsproxy.io` / `tamilchristiansongs.in` scraper with **1,129 clean Tamil Christian songs** in [tamil_songs.json](tamil_songs.json) sourced from the Apache 2.0 open-source **[mcruncher/worshipsongs-db-dev](https://github.com/mcruncher/worshipsongs-db-dev)** repository (~638 KB gzipped, works completely offline inside church with zero CORS/403/429 issues!).
+*   **Collections Included**: ஜெபத்தோட்ட ஜெயகீதங்கள் (`429`), செயல்வீரர் கீதங்கள் (`237`), கீதங்களும் கீர்த்தனைகளும் (`60`), த.வ.மா பாடல் புத்தகம் (`44`), கிறிஸ்தவ ஐக்கிய கீதங்கள் (`6`), plus `353` classic & modern Tamil worship songs.
+*   **Display Modes**: Switch instantly between **தமிழ் Only**, **Tanglish Only** (Romanized), and **தமிழ் + Tanglish** bilingual slides.
+*   **Instant Search & Filter**: Filter by songbook and search as you type by Tamil title, Tanglish/English title, author, or any lyrics line. Click to stage, double-click to go live, or click **Save to Library** to keep in a folder.
 
 ### 4. Background Images & Videos (`Bg Media` Tab)
 *   Support for **None (Gradient)**, **Image**, and **Video** backgrounds behind slides and the default church screen.
@@ -63,9 +64,10 @@ This project consists of two main interfaces that communicate through **Firebase
 ### Architectural Flowchart
 ```mermaid
 graph TD
-    subgraph External_APIs ["External Services"]
-        Bolls["bolls.life Bible API (TBSI / TAMOVR / KJV)"]
-        Lyrics["tamilchristiansongs.in (via corsproxy.io)"]
+    subgraph External_APIs ["CDN & Open Data Sources"]
+        BibleCDN["jsDelivr CDN: aruljohn/Bible-tamil & Bible-kjv"]
+        BollsStatic["bolls.life Static Archive: TAMOVR & Search"]
+        LyricsDB["tamil_songs.json (1,129 Songs, Apache 2.0)"]
     end
 
     subgraph Admin_Portal ["Admin Portal (index.html)"]
@@ -76,8 +78,9 @@ graph TD
         UI -.->|Same-browser local image/video preview| BC["BroadcastChannel: cue_local_media"]
     end
 
-    Bolls -->|Direct CORS JSON| UI
-    Lyrics -->|HTML Scrape| UI
+    BibleCDN -->|Zero-429 Per-Book JSON| UI
+    BollsStatic -->|Cached Static JSON| UI
+    LyricsDB -->|Instant Offline Search| UI
 
     subgraph Firebase ["Firebase Realtime Database"]
         FS_Settings
@@ -113,7 +116,8 @@ This project is hosted on **GitHub Pages** (`https://github.com/JosDavidson/Cue-
 ## Credits & Copyright
 *   **Developer**: Jose Davidson
 *   **AI Collaborator**: Developed with the help of **Antigravity (Google DeepMind)**.
-*   **Bible API**: Scripture text served live via **[bolls.life](https://bolls.life/)** (`TBSI` — Tamil Older Version / O.V. BSI, `TAMOVR` — பரிசுத்த வேதாகமம் O.V., and `KJV`).
+*   **Bible Data**: Served via fast **jsDelivr CDN** (`aruljohn/Bible-tamil` for Tamil O.V. BSI & `aruljohn/Bible-kjv` for KJV) plus **[bolls.life](https://bolls.life/)** static archives (`TAMOVR` & full-Bible keyword search).
+*   **Tamil Lyrics Data**: **1,129 Tamil Christian songs** in [tamil_songs.json](tamil_songs.json) extracted from **[mcruncher/worshipsongs-db-dev](https://github.com/mcruncher/worshipsongs-db-dev)** (Apache License 2.0).
 *   **Copyright**: © 2026 Jose Davidson. All rights reserved.
 
 ---
