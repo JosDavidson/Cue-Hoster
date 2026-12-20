@@ -118,7 +118,8 @@ body {
     text-shadow: 0 4px 16px rgba(0, 0, 0, 0.8), 0 2px 4px rgba(0, 0, 0, 0.6);
     opacity: 0;
     transform: none;
-    transition: opacity 0.5s ease-out, transform 0.5s ease-out;
+    filter: blur(0);
+    transition: opacity 0.55s ease-out, transform 0.55s ease-out, filter 0.65s ease-out;
     white-space: pre-wrap;
     word-break: break-word;
 }
@@ -146,12 +147,32 @@ body {
     transform: translateY(0);
 }
 
+.slide-text.slide-left {
+    transform: translateX(60px);
+}
+
+.slide-text.slide-left.show {
+    opacity: 1;
+    transform: translateX(0);
+}
+
 .slide-text.zoom-in {
     transform: scale(0.8);
 }
 
 .slide-text.zoom-in.show {
     opacity: 1;
+    transform: scale(1);
+}
+
+.slide-text.blur-reveal {
+    filter: blur(18px);
+    transform: scale(1.04);
+}
+
+.slide-text.blur-reveal.show {
+    opacity: 1;
+    filter: blur(0);
     transform: scale(1);
 }
 
