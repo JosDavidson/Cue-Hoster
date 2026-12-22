@@ -3088,3 +3088,22 @@ button { font-family: inherit; cursor: pointer; }
     font-size: 0.65rem;
     color: var(--text-dim);
 }
+
+/* Background Media Staging & Hide Default Text Toggle */
+.media-default-toggle-row {
+    border-top: 1px solid var(--border);
+    padding-top: 9px;
+}
+.toggle-check--prominent {
+    color: var(--text-main);
+    font-weight: 600;
+}
+.status-pill--staged {
+    background: var(--warning-light);
+    color: #fcd34d;
+    border: 1px solid rgba(245, 158, 11, 0.45);
+}
+.preview-box--staged.bg-dirty {
+    border-color: var(--warning);
+    box-shadow: 0 0 18px rgba(245, 158, 11, 0.18), inset 0 0 24px rgba(0, 0, 0, 0.45);
+}

@@ -46,9 +46,13 @@ let clearTimeoutId = null;
 let currentMotionType = null;
 let activeLocalMedia = null;
 let activeEventTheme = 'none';
+let activeTextAnimation = 'fade';
+let hideDefaultText = false;
 let isSlideShowing = false;
 let lastFinalSecond = null;
 let celebrationTriggered = false;
+let bgFadeTimerId = null;
+let lastMediaKey = '';
 
 let countdownConfig = {
     enabled: false,
@@ -65,6 +69,10 @@ if (typeof BroadcastChannel !== 'undefined') {
     localMediaChannel.onmessage = (event) => {
         const msg = event.data;
         if (!msg) return;
+        if (msg.hideDefaultText !== undefined) {
+            hideDefaultText = Boolean(msg.hideDefaultText);
+            syncDefaultOverlayVisibility();
+        }
         if (msg.type === 'none' || !msg.objectUrl) {
             activeLocalMedia = null;
             applyBackgroundMedia({
@@ -118,6 +126,12 @@ db.ref('projectorSettings').on('value', (snapshot) => {
     }
 });
 
+function syncDefaultOverlayVisibility() {
+    if (!defaultOverlayEl) return;
+    const shouldHide = isSlideShowing || hideDefaultText || (countdownConfig.enabled && countdownConfig.mode === 'fullscreen');
+    defaultOverlayEl.classList.toggle('hidden', shouldHide);
+}
+
 function replayDefaultScreenEntrance() {
     if (!defaultOverlayEl) return;
     defaultOverlayEl.classList.remove('fx-entering');
@@ -127,9 +141,7 @@ function replayDefaultScreenEntrance() {
 
 function showSlide(content, reference = '') {
     isSlideShowing = true;
-    if (defaultOverlayEl) {
-        defaultOverlayEl.classList.add('hidden');
-    }
+    syncDefaultOverlayVisibility();
 
     if (clearTimeoutId) {
         clearTimeout(clearTimeoutId);
@@ -145,6 +157,8 @@ function showSlide(content, reference = '') {
 
     showTimeoutId = setTimeout(() => {
         slideTextEl.textContent = content || '';
+        slideTextEl.className = 'slide-text ' + (activeTextAnimation || 'fade');
+        void slideTextEl.offsetWidth; // force clean keyframe replay every slide
         slideTextEl.classList.add('show');
 
         if (slideReferenceEl) {
@@ -158,7 +172,7 @@ function showSlide(content, reference = '') {
             }
         }
         showTimeoutId = null;
-    }, 300);
+    }, 280);
 
     renderCountdownUI();
 }
@@ -183,38 +197,89 @@ function clearSlide() {
             slideReferenceEl.textContent = '';
             slideReferenceEl.classList.add('hidden');
         }
-        if (defaultOverlayEl && !(countdownConfig.enabled && countdownConfig.mode === 'fullscreen')) {
-            defaultOverlayEl.classList.remove('hidden');
-            if (activeEventTheme !== 'none') replayDefaultScreenEntrance();
+        syncDefaultOverlayVisibility();
+        if (!hideDefaultText && !(countdownConfig.enabled && countdownConfig.mode === 'fullscreen') && activeEventTheme !== 'none') {
+            replayDefaultScreenEntrance();
         }
         clearTimeoutId = null;
-    }, 500);
+    }, 300);
 
     renderCountdownUI();
 }
 
 function applyBackgroundMedia({ type = 'none', src = '', dim = 45, blur = 0, loop = true, mute = true }) {
     const isMediaActive = type !== 'none' && Boolean(src);
+    const mediaKey = isMediaActive ? `${type}::${src}` : 'none';
 
     if (bgImageEl && bgVideoEl) {
-        if (type === 'image' && isMediaActive) {
-            if (bgImageEl.getAttribute('src') !== src) bgImageEl.src = src;
-            bgImageEl.style.filter = blur > 0 ? `blur(${blur}px)` : 'none';
-            bgImageEl.classList.remove('hidden');
-            bgVideoEl.classList.add('hidden');
-            bgVideoEl.pause();
-        } else if (type === 'video' && isMediaActive) {
-            if (bgVideoEl.getAttribute('src') !== src) bgVideoEl.src = src;
-            bgVideoEl.loop = Boolean(loop);
-            bgVideoEl.muted = Boolean(mute);
-            bgVideoEl.style.filter = blur > 0 ? `blur(${blur}px)` : 'none';
-            bgVideoEl.classList.remove('hidden');
-            bgVideoEl.play().catch(() => { /* ignore autoplay restrictions */ });
-            bgImageEl.classList.add('hidden');
+        if (mediaKey === lastMediaKey) {
+            // Same media already active — update dim/blur/loop/mute smoothly without re-fading
+            if (type === 'image' && isMediaActive) {
+                bgImageEl.style.filter = blur > 0 ? `blur(${blur}px)` : 'none';
+            } else if (type === 'video' && isMediaActive) {
+                bgVideoEl.loop = Boolean(loop);
+                bgVideoEl.muted = Boolean(mute);
+                bgVideoEl.style.filter = blur > 0 ? `blur(${blur}px)` : 'none';
+            }
         } else {
-            bgImageEl.classList.add('hidden');
-            bgVideoEl.classList.add('hidden');
-            bgVideoEl.pause();
+            lastMediaKey = mediaKey;
+            if (bgFadeTimerId) {
+                clearTimeout(bgFadeTimerId);
+                bgFadeTimerId = null;
+            }
+
+            if (type === 'image' && isMediaActive) {
+                bgVideoEl.classList.remove('is-visible');
+                bgImageEl.classList.remove('is-visible');
+                bgImageEl.style.filter = blur > 0 ? `blur(${blur}px)` : 'none';
+                bgImageEl.classList.remove('hidden');
+
+                const revealImg = () => {
+                    requestAnimationFrame(() => bgImageEl.classList.add('is-visible'));
+                };
+                bgImageEl.onload = revealImg;
+                if (bgImageEl.getAttribute('src') === src && bgImageEl.complete) {
+                    revealImg();
+                } else {
+                    bgImageEl.src = src;
+                }
+
+                bgFadeTimerId = setTimeout(() => {
+                    bgVideoEl.classList.add('hidden');
+                    bgVideoEl.pause();
+                    bgFadeTimerId = null;
+                }, 860);
+            } else if (type === 'video' && isMediaActive) {
+                bgImageEl.classList.remove('is-visible');
+                bgVideoEl.classList.remove('is-visible');
+                bgVideoEl.loop = Boolean(loop);
+                bgVideoEl.muted = Boolean(mute);
+                bgVideoEl.style.filter = blur > 0 ? `blur(${blur}px)` : 'none';
+                bgVideoEl.classList.remove('hidden');
+
+                const revealVid = () => {
+                    requestAnimationFrame(() => bgVideoEl.classList.add('is-visible'));
+                };
+                bgVideoEl.onloadeddata = revealVid;
+                if (bgVideoEl.getAttribute('src') !== src) {
+                    bgVideoEl.src = src;
+                }
+                bgVideoEl.play().then(revealVid).catch(() => { revealVid(); });
+
+                bgFadeTimerId = setTimeout(() => {
+                    bgImageEl.classList.add('hidden');
+                    bgFadeTimerId = null;
+                }, 860);
+            } else {
+                bgImageEl.classList.remove('is-visible');
+                bgVideoEl.classList.remove('is-visible');
+                bgFadeTimerId = setTimeout(() => {
+                    bgImageEl.classList.add('hidden');
+                    bgVideoEl.classList.add('hidden');
+                    bgVideoEl.pause();
+                    bgFadeTimerId = null;
+                }, 860);
+            }
         }
     }
 
@@ -264,9 +329,21 @@ function applySettings(settings) {
     if (document.getElementById('defLocTxt')) document.getElementById('defLocTxt').textContent = settings.defLoc || '';
 
     if (settings.textAnimation) {
+        const prevAnim = activeTextAnimation;
+        activeTextAnimation = settings.textAnimation;
         const isShowing = slideTextEl.classList.contains('show');
-        slideTextEl.className = 'slide-text ' + settings.textAnimation;
-        if (isShowing) slideTextEl.classList.add('show');
+        slideTextEl.className = 'slide-text ' + activeTextAnimation;
+        if (isShowing) {
+            if (prevAnim !== activeTextAnimation) {
+                void slideTextEl.offsetWidth; // replay newly picked animation immediately
+            }
+            slideTextEl.classList.add('show');
+        }
+    }
+
+    if (settings.hideDefaultText !== undefined) {
+        hideDefaultText = Boolean(settings.hideDefaultText);
+        syncDefaultOverlayVisibility();
     }
 
     // Event Theme & Special Graphical Animations
@@ -338,9 +415,7 @@ function renderCountdownUI() {
     if (!countdownConfig.enabled) {
         countdownCorner.classList.add('hidden');
         countdownFullscreen.classList.add('hidden');
-        if (!isSlideShowing && defaultOverlayEl) {
-            defaultOverlayEl.classList.remove('hidden');
-        }
+        syncDefaultOverlayVisibility();
         return;
     }
 
@@ -413,7 +488,7 @@ function renderCountdownUI() {
         // Corner pill mode
         countdownFullscreen.classList.add('hidden');
         countdownCorner.classList.remove('hidden');
-        if (!isSlideShowing && defaultOverlayEl) defaultOverlayEl.classList.remove('hidden');
+        syncDefaultOverlayVisibility();
         if (cdCornerLabel) cdCornerLabel.textContent = isDone ? (countdownConfig.completeTitle || 'Celebration!') : (countdownConfig.title || 'Countdown');
         if (cdCornerTime) cdCornerTime.textContent = isDone ? '🎉' : compactStr;
     }

@@ -63,21 +63,97 @@ let liveSlideIndex = -1;
 // Temporary presentation (fetched Tamil song lyrics or quick Bible passage not yet saved)
 let tempPresentation = null;
 
-// Local media state (not uploaded to RTDB; previews on this browser + local projector)
-let localBgMedia = {
+// Separate STAGED vs LIVE background media so changes stay in Preview until Go Live!
+let stagedLocalBgMedia = {
+    type: 'none',
+    objectUrl: null,
+    fileName: ''
+};
+let liveLocalBgMedia = {
     type: 'none',
     objectUrl: null,
     fileName: ''
 };
 
-let bgMediaState = {
-    type: 'none',      // 'none' | 'image' | 'video'
+let stagedBgMedia = {
+    type: 'none',         // 'none' | 'image' | 'video'
     url: '',
     dim: 45,
     blur: 0,
     loop: true,
-    mute: true
+    mute: true,
+    hideDefaultText: false
 };
+let liveBgMedia = {
+    type: 'none',
+    url: '',
+    dim: 45,
+    blur: 0,
+    loop: true,
+    mute: true,
+    hideDefaultText: false
+};
+let bgMediaInitialized = false;
+
+function safeRevokeObjectUrl(url) {
+    if (!url) return;
+    if (stagedLocalBgMedia.objectUrl === url || liveLocalBgMedia.objectUrl === url) return;
+    try { URL.revokeObjectURL(url); } catch (_) { /* ignore */ }
+}
+
+function getBgMediaSnapshot(stateObj, localObj) {
+    if (localObj && localObj.objectUrl && localObj.type !== 'none') {
+        return {
+            type: localObj.type,
+            src: localObj.objectUrl,
+            label: localObj.fileName || 'Local file',
+            isLocal: true,
+            dim: stateObj.dim,
+            blur: stateObj.blur,
+            loop: stateObj.loop,
+            mute: stateObj.mute,
+            hideDefaultText: Boolean(stateObj.hideDefaultText)
+        };
+    }
+    if (stateObj.type !== 'none' && stateObj.url) {
+        return {
+            type: stateObj.type,
+            src: stateObj.url,
+            label: stateObj.url,
+            isLocal: false,
+            dim: stateObj.dim,
+            blur: stateObj.blur,
+            loop: stateObj.loop,
+            mute: stateObj.mute,
+            hideDefaultText: Boolean(stateObj.hideDefaultText)
+        };
+    }
+    return {
+        type: 'none',
+        src: '',
+        label: '',
+        isLocal: false,
+        dim: stateObj.dim,
+        blur: stateObj.blur,
+        loop: stateObj.loop,
+        mute: stateObj.mute,
+        hideDefaultText: Boolean(stateObj.hideDefaultText)
+    };
+}
+
+function isBgMediaDirty() {
+    const s = getBgMediaSnapshot(stagedBgMedia, stagedLocalBgMedia);
+    const l = getBgMediaSnapshot(liveBgMedia, liveLocalBgMedia);
+    return (
+        s.type !== l.type ||
+        s.src !== l.src ||
+        s.dim !== l.dim ||
+        s.blur !== l.blur ||
+        s.loop !== l.loop ||
+        s.mute !== l.mute ||
+        s.hideDefaultText !== l.hideDefaultText
+    );
+}
 
 let editingPageId = null;
 let deletedPages = [];
@@ -792,10 +868,24 @@ function refreshSlideCardStates() {
 
 function updatePreviewBoxesUI() {
     const hasStaged = Boolean(stagedContent);
-    if (stagedPreviewBox) stagedPreviewBox.classList.toggle('has-staged', hasStaged);
+    const bgDirty = isBgMediaDirty();
+    const stagedSnap = getBgMediaSnapshot(stagedBgMedia, stagedLocalBgMedia);
+    const liveSnap = getBgMediaSnapshot(liveBgMedia, liveLocalBgMedia);
+
+    if (stagedPreviewBox) {
+        stagedPreviewBox.classList.toggle('has-staged', hasStaged);
+        stagedPreviewBox.classList.toggle('bg-dirty', bgDirty);
+    }
 
     if (hasStaged) {
         stagedPreviewContent.textContent = stagedContent;
+    } else if (bgDirty) {
+        const bgMsg = stagedSnap.type === 'none'
+            ? (stagedSnap.hideDefaultText ? 'Staged: Blank (no default text)' : 'Staged: Gradient background')
+            : (stagedSnap.hideDefaultText ? `Staged ${stagedSnap.type} · Media Only` : `Staged ${stagedSnap.type} background`);
+        stagedPreviewContent.innerHTML = `<em>${escapeHtml(bgMsg)}<br>Click Go Live to display</em>`;
+    } else if (stagedSnap.hideDefaultText) {
+        stagedPreviewContent.innerHTML = '<em>Media Only (default text hidden)</em>';
     } else {
         stagedPreviewContent.innerHTML = '<em>Click a slide below to preview</em>';
     }
@@ -804,14 +894,14 @@ function updatePreviewBoxesUI() {
         stagedPreviewRef.classList.toggle('hidden', !stagedReference);
     }
     if (stagedRefLabel) {
-        stagedRefLabel.textContent = stagedReference || '';
+        stagedRefLabel.textContent = stagedReference || (bgDirty ? 'Bg Staged' : '');
     }
 
     const isLive = Boolean(liveContent);
     if (livePreviewBox) {
         livePreviewBox.classList.toggle('is-live', isLive);
-        livePreviewBox.classList.toggle('theme-christmas', !isLive && eventState.eventTheme === 'christmas');
-        livePreviewBox.classList.toggle('theme-newyear', !isLive && eventState.eventTheme === 'newyear');
+        livePreviewBox.classList.toggle('theme-christmas', !isLive && !liveSnap.hideDefaultText && eventState.eventTheme === 'christmas');
+        livePreviewBox.classList.toggle('theme-newyear', !isLive && !liveSnap.hideDefaultText && eventState.eventTheme === 'newyear');
     }
     if (liveBadge && liveBadgeText) {
         liveBadge.classList.toggle('preview-badge--live', isLive);
@@ -823,6 +913,10 @@ function updatePreviewBoxesUI() {
         livePreviewContent.textContent = liveContent;
     } else if (eventState.countdownEnabled && eventState.countdownMode === 'fullscreen') {
         livePreviewContent.textContent = `${eventState.countdownTitle}\n${getCountdownShortDisplay()}`;
+    } else if (liveSnap.hideDefaultText) {
+        livePreviewContent.innerHTML = liveSnap.type !== 'none'
+            ? `<em>Media Only · Default Text Hidden</em>`
+            : `<em>Default Text Hidden</em>`;
     } else {
         const defMain = document.getElementById('defMain')?.value || 'Default Screen';
         const presetLabel = getAllTextPresets().find(p => p.id === eventState.activeTextPresetId)?.name || 'Default';
@@ -833,12 +927,12 @@ function updatePreviewBoxesUI() {
         livePreviewRef.classList.toggle('hidden', !(isLive && liveReference));
     }
     if (liveRefLabel) {
-        liveRefLabel.textContent = isLive ? (liveReference || '') : '';
+        liveRefLabel.textContent = isLive ? (liveReference || '') : (liveSnap.hideDefaultText ? 'Media Only' : '');
     }
 
     const stagedDiffers = hasStaged && (stagedContent !== liveContent || stagedReference !== liveReference);
     if (goLiveBtn) {
-        goLiveBtn.classList.toggle('ready', stagedDiffers);
+        goLiveBtn.classList.toggle('ready', stagedDiffers || bgDirty);
     }
 }
 
@@ -913,23 +1007,46 @@ function presentSlide(index, content, reference = '') {
 }
 
 function goLive() {
-    if (!stagedContent) {
-        showToast('Nothing staged — click a slide first');
+    const bgDirty = isBgMediaDirty();
+    const slideChanged = Boolean(stagedContent) && (stagedContent !== liveContent || stagedReference !== liveReference);
+
+    if (!stagedContent && !bgDirty) {
+        showToast('Nothing staged — click a slide or change background media first');
         return;
     }
-    liveContent = stagedContent;
-    liveReference = stagedReference;
-    livePageId = getActivePresentationId();
-    liveSlideIndex = currentSlideIndex;
 
-    sendCommand('show_slide', {
-        content: stagedContent,
-        reference: stagedReference || ''
-    });
+    // 1. If background image/video or hideDefaultText is staged, fade it onto live projector now!
+    if (bgDirty) {
+        const prevLiveUrl = liveLocalBgMedia.objectUrl;
+        liveBgMedia = { ...stagedBgMedia };
+        liveLocalBgMedia = { ...stagedLocalBgMedia };
+        if (prevLiveUrl && prevLiveUrl !== liveLocalBgMedia.objectUrl) {
+            safeRevokeObjectUrl(prevLiveUrl);
+        }
+        broadcastLocalMedia();
+        saveSettings(true);
+        applyAppearanceToPreviews();
+    }
+
+    // 2. Push staged slide content live if present
+    if (stagedContent) {
+        liveContent = stagedContent;
+        liveReference = stagedReference;
+        livePageId = getActivePresentationId();
+        liveSlideIndex = currentSlideIndex;
+
+        sendCommand('show_slide', {
+            content: stagedContent,
+            reference: stagedReference || ''
+        });
+    }
 
     refreshSlideCardStates();
     updatePreviewBoxesUI();
-    showToast('Slide is now live!');
+
+    if (bgDirty && slideChanged) showToast('Background & slide are now live!');
+    else if (bgDirty) showToast('Background faded in on live screen!');
+    else showToast('Slide is now live!');
 }
 
 // ═══════════════════════════════════════════════
@@ -1174,9 +1291,9 @@ if (clearSearchBtn) {
 // ═══════════════════════════════════════════════
 openProjectorBtn.addEventListener('click', () => {
     window.open('projector.html', 'ChurchProjector', 'width=1280,height=720,menubar=no,toolbar=no,location=no,status=no');
-    // Re-share local file media if active
+    // Re-share ONLY the LIVE local file media (never un-pushed staged media!)
     setTimeout(() => {
-        if (localBgMedia.objectUrl && localBgMedia.type !== 'none') {
+        if (liveLocalBgMedia.objectUrl && liveLocalBgMedia.type !== 'none') {
             broadcastLocalMedia();
         }
     }, 800);
@@ -2268,58 +2385,70 @@ document.querySelectorAll('#textColorPresets .swatch-btn').forEach(btn => {
 });
 
 // ═══════════════════════════════════════════════
-//  Background Media Controls (Images & Videos)
+//  Background Media Controls (Staged in Preview → Go Live!)
 // ═══════════════════════════════════════════════
-const mediaTypeBtns       = document.querySelectorAll('.media-type-btn');
-const bgMediaUrlInput     = document.getElementById('bgMediaUrl');
-const applyBgMediaUrlBtn  = document.getElementById('applyBgMediaUrlBtn');
-const bgMediaFileInput    = document.getElementById('bgMediaFileInput');
-const chooseBgMediaFileBtn= document.getElementById('chooseBgMediaFileBtn');
-const clearBgMediaBtn     = document.getElementById('clearBgMediaBtn');
-const bgMediaThumbWrap    = document.getElementById('bgMediaThumbWrap');
-const bgMediaThumbImg     = document.getElementById('bgMediaThumbImg');
-const bgMediaThumbVideo   = document.getElementById('bgMediaThumbVideo');
-const bgMediaThumbLabel   = document.getElementById('bgMediaThumbLabel');
-const bgDimSlider         = document.getElementById('bgDimSlider');
-const bgDimValue          = document.getElementById('bgDimValue');
-const bgBlurSlider        = document.getElementById('bgBlurSlider');
-const bgBlurValue         = document.getElementById('bgBlurValue');
-const bgVideoLoop         = document.getElementById('bgVideoLoop');
-const bgVideoMute         = document.getElementById('bgVideoMute');
-const bgMediaActiveDot    = document.getElementById('bgMediaActiveDot');
-const quickBgDot          = document.getElementById('quickBgDot');
-const quickBgLabel        = document.getElementById('quickBgLabel');
+const mediaTypeBtns        = document.querySelectorAll('.media-type-btn');
+const bgMediaUrlInput      = document.getElementById('bgMediaUrl');
+const applyBgMediaUrlBtn   = document.getElementById('applyBgMediaUrlBtn');
+const bgMediaFileInput     = document.getElementById('bgMediaFileInput');
+const chooseBgMediaFileBtn = document.getElementById('chooseBgMediaFileBtn');
+const clearBgMediaBtn      = document.getElementById('clearBgMediaBtn');
+const bgMediaThumbWrap     = document.getElementById('bgMediaThumbWrap');
+const bgMediaThumbImg      = document.getElementById('bgMediaThumbImg');
+const bgMediaThumbVideo    = document.getElementById('bgMediaThumbVideo');
+const bgMediaThumbLabel    = document.getElementById('bgMediaThumbLabel');
+const bgDimSlider          = document.getElementById('bgDimSlider');
+const bgDimValue           = document.getElementById('bgDimValue');
+const bgBlurSlider         = document.getElementById('bgBlurSlider');
+const bgBlurValue          = document.getElementById('bgBlurValue');
+const bgVideoLoop          = document.getElementById('bgVideoLoop');
+const bgVideoMute          = document.getElementById('bgVideoMute');
+const bgHideDefaultText    = document.getElementById('bgHideDefaultText');
+const bgMediaStagePill     = document.getElementById('bgMediaStagePill');
+const bgMediaActiveDot     = document.getElementById('bgMediaActiveDot');
+const quickBgDot           = document.getElementById('quickBgDot');
+const quickBgLabel         = document.getElementById('quickBgLabel');
 
+// Broadcast ONLY live local media to the projector window
 function broadcastLocalMedia() {
     if (!localMediaChannel) return;
     localMediaChannel.postMessage({
-        type: localBgMedia.type,
-        objectUrl: localBgMedia.objectUrl,
-        dim: bgMediaState.dim,
-        blur: bgMediaState.blur,
-        loop: bgMediaState.loop,
-        mute: bgMediaState.mute
+        type: liveLocalBgMedia.type,
+        objectUrl: liveLocalBgMedia.objectUrl,
+        dim: liveBgMedia.dim,
+        blur: liveBgMedia.blur,
+        loop: liveBgMedia.loop,
+        mute: liveBgMedia.mute,
+        hideDefaultText: Boolean(liveBgMedia.hideDefaultText)
     });
 }
 
-function getEffectiveBgMedia() {
-    if (localBgMedia.objectUrl && localBgMedia.type !== 'none') {
-        return {
-            type: localBgMedia.type,
-            src: localBgMedia.objectUrl,
-            label: localBgMedia.fileName || 'Local file',
-            isLocal: true
-        };
+function renderMediaLayer(img, vid, dimEl, snap) {
+    const isMediaActive = snap.type !== 'none' && Boolean(snap.src);
+    if (img && vid) {
+        if (snap.type === 'image' && isMediaActive) {
+            if (img.getAttribute('src') !== snap.src) img.src = snap.src;
+            img.style.filter = snap.blur > 0 ? `blur(${snap.blur}px)` : 'none';
+            img.classList.remove('hidden');
+            vid.classList.add('hidden');
+            vid.pause();
+        } else if (snap.type === 'video' && isMediaActive) {
+            if (vid.getAttribute('src') !== snap.src) vid.src = snap.src;
+            vid.loop = snap.loop;
+            vid.muted = true; // always muted in admin preview panels
+            vid.style.filter = snap.blur > 0 ? `blur(${snap.blur}px)` : 'none';
+            vid.classList.remove('hidden');
+            vid.play().catch(() => { /* ignore autoplay block */ });
+            img.classList.add('hidden');
+        } else {
+            img.classList.add('hidden');
+            vid.classList.add('hidden');
+            vid.pause();
+        }
     }
-    if (bgMediaState.type !== 'none' && bgMediaState.url) {
-        return {
-            type: bgMediaState.type,
-            src: bgMediaState.url,
-            label: bgMediaState.url,
-            isLocal: false
-        };
+    if (dimEl) {
+        dimEl.style.background = isMediaActive ? `rgba(0, 0, 0, ${snap.dim / 100})` : 'rgba(0, 0, 0, 0)';
     }
-    return { type: 'none', src: '', label: '', isLocal: false };
 }
 
 function applyAppearanceToPreviews() {
@@ -2334,30 +2463,39 @@ function applyAppearanceToPreviews() {
     if (stagedPreviewContent) stagedPreviewContent.style.color = textColor;
     if (livePreviewContent) livePreviewContent.style.color = textColor;
 
-    const eff = getEffectiveBgMedia();
-    const isMediaActive = eff.type !== 'none' && Boolean(eff.src);
+    const stagedSnap = getBgMediaSnapshot(stagedBgMedia, stagedLocalBgMedia);
+    const liveSnap = getBgMediaSnapshot(liveBgMedia, liveLocalBgMedia);
+    const isStagedMediaActive = stagedSnap.type !== 'none' && Boolean(stagedSnap.src);
+    const isLiveMediaActive = liveSnap.type !== 'none' && Boolean(liveSnap.src);
+    const bgDirty = isBgMediaDirty();
 
-    // Sync tab/header badges
-    if (bgMediaActiveDot) bgMediaActiveDot.classList.toggle('hidden', !isMediaActive);
-    if (quickBgDot) quickBgDot.classList.toggle('is-media', isMediaActive);
+    // Sync tab/header badges (reflect live state, dot glows if either staged or live has media)
+    if (bgMediaActiveDot) bgMediaActiveDot.classList.toggle('hidden', !(isLiveMediaActive || bgDirty));
+    if (quickBgDot) quickBgDot.classList.toggle('is-media', isLiveMediaActive);
     if (quickBgLabel) {
-        quickBgLabel.textContent = eff.type === 'image' ? 'Image' : (eff.type === 'video' ? 'Video' : 'Gradient');
+        quickBgLabel.textContent = bgDirty
+            ? 'Bg Staged'
+            : (liveSnap.type === 'image' ? 'Image' : (liveSnap.type === 'video' ? 'Video' : 'Gradient'));
+    }
+    if (bgMediaStagePill) {
+        bgMediaStagePill.textContent = bgDirty ? 'Staged · Go Live' : (isLiveMediaActive ? 'Live' : 'Preview → Go Live');
+        bgMediaStagePill.className = `status-pill ${bgDirty ? 'status-pill--staged' : (isLiveMediaActive ? 'status-pill--live' : 'status-pill--ready')}`;
     }
 
-    // Update type segment highlight
-    mediaTypeBtns.forEach(b => b.classList.toggle('active', b.dataset.mediaType === (isMediaActive ? eff.type : bgMediaState.type)));
+    // Update type segment highlight to show STAGED selection
+    mediaTypeBtns.forEach(b => b.classList.toggle('active', b.dataset.mediaType === (isStagedMediaActive ? stagedSnap.type : stagedBgMedia.type)));
 
-    // Thumbnail strip inside popup
+    // Thumbnail strip inside popup shows STAGED media
     if (bgMediaThumbWrap && bgMediaThumbImg && bgMediaThumbVideo) {
-        bgMediaThumbWrap.classList.toggle('hidden', !isMediaActive);
-        if (eff.type === 'image' && isMediaActive) {
-            bgMediaThumbImg.src = eff.src;
+        bgMediaThumbWrap.classList.toggle('hidden', !isStagedMediaActive);
+        if (stagedSnap.type === 'image' && isStagedMediaActive) {
+            bgMediaThumbImg.src = stagedSnap.src;
             bgMediaThumbImg.classList.remove('hidden');
             bgMediaThumbVideo.classList.add('hidden');
             bgMediaThumbVideo.removeAttribute('src');
-        } else if (eff.type === 'video' && isMediaActive) {
-            if (bgMediaThumbVideo.getAttribute('src') !== eff.src) bgMediaThumbVideo.src = eff.src;
-            bgMediaThumbVideo.loop = bgMediaState.loop;
+        } else if (stagedSnap.type === 'video' && isStagedMediaActive) {
+            if (bgMediaThumbVideo.getAttribute('src') !== stagedSnap.src) bgMediaThumbVideo.src = stagedSnap.src;
+            bgMediaThumbVideo.loop = stagedSnap.loop;
             bgMediaThumbVideo.muted = true;
             bgMediaThumbVideo.classList.remove('hidden');
             bgMediaThumbImg.classList.add('hidden');
@@ -2366,89 +2504,72 @@ function applyAppearanceToPreviews() {
             bgMediaThumbImg.classList.add('hidden');
             bgMediaThumbVideo.classList.add('hidden');
         }
-        if (bgMediaThumbLabel) bgMediaThumbLabel.textContent = eff.isLocal ? `Local: ${eff.label}` : eff.label;
+        if (bgMediaThumbLabel) {
+            bgMediaThumbLabel.textContent = stagedSnap.isLocal ? `Local: ${stagedSnap.label}` : stagedSnap.label;
+        }
     }
 
-    // Mirror background image/video + dim + blur in both Preview & On Screen panels
-    const pairs = [
-        { img: document.getElementById('stagedBgImg'), vid: document.getElementById('stagedBgVideo'), dim: document.getElementById('stagedBgDim') },
-        { img: document.getElementById('liveBgImg'), vid: document.getElementById('liveBgVideo'), dim: document.getElementById('liveBgDim') }
-    ];
-    pairs.forEach(({ img, vid, dim }) => {
-        if (img && vid) {
-            if (eff.type === 'image' && isMediaActive) {
-                if (img.getAttribute('src') !== eff.src) img.src = eff.src;
-                img.style.filter = bgMediaState.blur > 0 ? `blur(${bgMediaState.blur}px)` : 'none';
-                img.classList.remove('hidden');
-                vid.classList.add('hidden');
-                vid.pause();
-            } else if (eff.type === 'video' && isMediaActive) {
-                if (vid.getAttribute('src') !== eff.src) vid.src = eff.src;
-                vid.loop = bgMediaState.loop;
-                vid.muted = true; // always muted in admin preview
-                vid.style.filter = bgMediaState.blur > 0 ? `blur(${bgMediaState.blur}px)` : 'none';
-                vid.classList.remove('hidden');
-                vid.play().catch(() => { /* ignore autoplay block */ });
-                img.classList.add('hidden');
-            } else {
-                img.classList.add('hidden');
-                vid.classList.add('hidden');
-                vid.pause();
-            }
-        }
-        if (dim) {
-            dim.style.background = isMediaActive ? `rgba(0, 0, 0, ${bgMediaState.dim / 100})` : 'rgba(0, 0, 0, 0)';
-        }
-    });
+    // Left Preview box shows STAGED media; right On Screen box shows LIVE media ONLY!
+    renderMediaLayer(
+        document.getElementById('stagedBgImg'),
+        document.getElementById('stagedBgVideo'),
+        document.getElementById('stagedBgDim'),
+        stagedSnap
+    );
+    renderMediaLayer(
+        document.getElementById('liveBgImg'),
+        document.getElementById('liveBgVideo'),
+        document.getElementById('liveBgDim'),
+        liveSnap
+    );
+
+    updatePreviewBoxesUI();
+}
+
+function clearStagedLocalBgMedia() {
+    const oldUrl = stagedLocalBgMedia.objectUrl;
+    stagedLocalBgMedia = { type: 'none', objectUrl: null, fileName: '' };
+    safeRevokeObjectUrl(oldUrl);
 }
 
 mediaTypeBtns.forEach(btn => {
     btn.addEventListener('click', () => {
         const type = btn.dataset.mediaType;
-        bgMediaState.type = type;
+        stagedBgMedia.type = type;
         if (type === 'none') {
-            clearLocalBgMedia();
-            bgMediaState.url = '';
+            clearStagedLocalBgMedia();
+            stagedBgMedia.url = '';
             if (bgMediaUrlInput) bgMediaUrlInput.value = '';
         }
         applyAppearanceToPreviews();
-        saveSettings(true);
-        if (type === 'none') broadcastLocalMedia();
+        if (isBgMediaDirty()) showToast('Staged in Preview — click Go Live to display');
     });
 });
 
-function clearLocalBgMedia() {
-    if (localBgMedia.objectUrl) {
-        URL.revokeObjectURL(localBgMedia.objectUrl);
-    }
-    localBgMedia = { type: 'none', objectUrl: null, fileName: '' };
-}
-
-function applyBgMediaFromUrl() {
+function stageBgMediaFromUrl() {
     const url = (bgMediaUrlInput?.value || '').trim();
     if (!url) {
         showToast('Enter an image or video URL first');
         return;
     }
-    clearLocalBgMedia();
+    clearStagedLocalBgMedia();
     const isVideo = /\.(mp4|webm|ogg|mov)(\?.*)?$/i.test(url);
-    if (bgMediaState.type === 'none') {
-        bgMediaState.type = isVideo ? 'video' : 'image';
+    if (stagedBgMedia.type === 'none') {
+        stagedBgMedia.type = isVideo ? 'video' : 'image';
     } else if (isVideo) {
-        bgMediaState.type = 'video';
+        stagedBgMedia.type = 'video';
     }
-    bgMediaState.url = url;
+    stagedBgMedia.url = url;
     applyAppearanceToPreviews();
-    broadcastLocalMedia();
-    saveSettings(false);
+    showToast(`Staged ${stagedBgMedia.type} in Preview — click Go Live!`);
 }
 
-if (applyBgMediaUrlBtn) applyBgMediaUrlBtn.addEventListener('click', applyBgMediaFromUrl);
+if (applyBgMediaUrlBtn) applyBgMediaUrlBtn.addEventListener('click', stageBgMediaFromUrl);
 if (bgMediaUrlInput) {
     bgMediaUrlInput.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') {
             e.preventDefault();
-            applyBgMediaFromUrl();
+            stageBgMediaFromUrl();
         }
     });
 }
@@ -2458,71 +2579,71 @@ if (chooseBgMediaFileBtn && bgMediaFileInput) {
     bgMediaFileInput.addEventListener('change', (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
-        clearLocalBgMedia();
+        clearStagedLocalBgMedia();
         const isVideo = file.type.startsWith('video/');
         const objectUrl = URL.createObjectURL(file);
-        localBgMedia = {
+        stagedLocalBgMedia = {
             type: isVideo ? 'video' : 'image',
             objectUrl,
             fileName: file.name
         };
-        bgMediaState.type = localBgMedia.type;
-        bgMediaState.url = '';
+        stagedBgMedia.type = stagedLocalBgMedia.type;
+        stagedBgMedia.url = '';
         if (bgMediaUrlInput) bgMediaUrlInput.value = '';
         applyAppearanceToPreviews();
-        broadcastLocalMedia();
-        saveSettings(true);
-        showToast(`Local ${localBgMedia.type} loaded for this browser & projector`);
+        showToast(`Local ${stagedLocalBgMedia.type} staged in Preview — click Go Live!`);
         bgMediaFileInput.value = '';
     });
 }
 
 if (clearBgMediaBtn) {
     clearBgMediaBtn.addEventListener('click', () => {
-        clearLocalBgMedia();
-        bgMediaState.type = 'none';
-        bgMediaState.url = '';
+        clearStagedLocalBgMedia();
+        stagedBgMedia.type = 'none';
+        stagedBgMedia.url = '';
         if (bgMediaUrlInput) bgMediaUrlInput.value = '';
         applyAppearanceToPreviews();
-        broadcastLocalMedia();
-        saveSettings(false);
+        showToast('Background cleared in Preview — click Go Live to apply');
     });
 }
 
 if (bgDimSlider && bgDimValue) {
     bgDimSlider.addEventListener('input', () => {
-        bgMediaState.dim = parseInt(bgDimSlider.value, 10) || 0;
-        bgDimValue.textContent = `${bgMediaState.dim}%`;
+        stagedBgMedia.dim = parseInt(bgDimSlider.value, 10) || 0;
+        bgDimValue.textContent = `${stagedBgMedia.dim}%`;
         applyAppearanceToPreviews();
-        broadcastLocalMedia();
-        saveSettings(true);
     });
 }
 
 if (bgBlurSlider && bgBlurValue) {
     bgBlurSlider.addEventListener('input', () => {
-        bgMediaState.blur = parseInt(bgBlurSlider.value, 10) || 0;
-        bgBlurValue.textContent = `${bgMediaState.blur}px`;
+        stagedBgMedia.blur = parseInt(bgBlurSlider.value, 10) || 0;
+        bgBlurValue.textContent = `${stagedBgMedia.blur}px`;
         applyAppearanceToPreviews();
-        broadcastLocalMedia();
-        saveSettings(true);
     });
 }
 
 if (bgVideoLoop) {
     bgVideoLoop.addEventListener('change', () => {
-        bgMediaState.loop = bgVideoLoop.checked;
+        stagedBgMedia.loop = bgVideoLoop.checked;
         applyAppearanceToPreviews();
-        broadcastLocalMedia();
-        saveSettings(true);
     });
 }
 
 if (bgVideoMute) {
     bgVideoMute.addEventListener('change', () => {
-        bgMediaState.mute = bgVideoMute.checked;
-        broadcastLocalMedia();
-        saveSettings(true);
+        stagedBgMedia.mute = bgVideoMute.checked;
+        applyAppearanceToPreviews();
+    });
+}
+
+if (bgHideDefaultText) {
+    bgHideDefaultText.addEventListener('change', () => {
+        stagedBgMedia.hideDefaultText = bgHideDefaultText.checked;
+        applyAppearanceToPreviews();
+        showToast(bgHideDefaultText.checked
+            ? 'Default text hidden in Preview — click Go Live to apply'
+            : 'Default text restored in Preview — click Go Live to apply');
     });
 }
 
@@ -2554,32 +2675,32 @@ function applySettingsToNavbar(s) {
     if (s.countdownCompleteSub !== undefined) eventState.countdownCompleteSub = s.countdownCompleteSub;
     syncEventsUIToState();
 
-    // Sync background media URL state (don't clobber active local file)
-    if (!localBgMedia.objectUrl) {
-        bgMediaState.type = s.bgMediaType || 'none';
-        bgMediaState.url = s.bgMediaUrl || '';
-        if (bgMediaUrlInput && document.activeElement !== bgMediaUrlInput) {
-            bgMediaUrlInput.value = bgMediaState.url;
+    // Sync LIVE background media state from Firebase; only copy into staged if nothing un-pushed is staged
+    const wasDirty = bgMediaInitialized && isBgMediaDirty();
+    if (!liveLocalBgMedia.objectUrl) {
+        liveBgMedia.type = s.bgMediaType || 'none';
+        liveBgMedia.url = s.bgMediaUrl || '';
+    }
+    if (s.bgMediaDim !== undefined) liveBgMedia.dim = Number(s.bgMediaDim);
+    if (s.bgMediaBlur !== undefined) liveBgMedia.blur = Number(s.bgMediaBlur);
+    if (s.bgVideoLoop !== undefined) liveBgMedia.loop = Boolean(s.bgVideoLoop);
+    if (s.bgVideoMute !== undefined) liveBgMedia.mute = Boolean(s.bgVideoMute);
+    if (s.hideDefaultText !== undefined) liveBgMedia.hideDefaultText = Boolean(s.hideDefaultText);
+
+    if (!wasDirty) {
+        stagedBgMedia = { ...liveBgMedia };
+        if (bgMediaUrlInput && document.activeElement !== bgMediaUrlInput && !stagedLocalBgMedia.objectUrl) {
+            bgMediaUrlInput.value = stagedBgMedia.url;
         }
+        if (bgDimSlider) bgDimSlider.value = String(stagedBgMedia.dim);
+        if (bgDimValue) bgDimValue.textContent = `${stagedBgMedia.dim}%`;
+        if (bgBlurSlider) bgBlurSlider.value = String(stagedBgMedia.blur);
+        if (bgBlurValue) bgBlurValue.textContent = `${stagedBgMedia.blur}px`;
+        if (bgVideoLoop) bgVideoLoop.checked = stagedBgMedia.loop;
+        if (bgVideoMute) bgVideoMute.checked = stagedBgMedia.mute;
+        if (bgHideDefaultText) bgHideDefaultText.checked = stagedBgMedia.hideDefaultText;
     }
-    if (s.bgMediaDim !== undefined) {
-        bgMediaState.dim = Number(s.bgMediaDim);
-        if (bgDimSlider) bgDimSlider.value = String(bgMediaState.dim);
-        if (bgDimValue) bgDimValue.textContent = `${bgMediaState.dim}%`;
-    }
-    if (s.bgMediaBlur !== undefined) {
-        bgMediaState.blur = Number(s.bgMediaBlur);
-        if (bgBlurSlider) bgBlurSlider.value = String(bgMediaState.blur);
-        if (bgBlurValue) bgBlurValue.textContent = `${bgMediaState.blur}px`;
-    }
-    if (s.bgVideoLoop !== undefined) {
-        bgMediaState.loop = Boolean(s.bgVideoLoop);
-        if (bgVideoLoop) bgVideoLoop.checked = bgMediaState.loop;
-    }
-    if (s.bgVideoMute !== undefined) {
-        bgMediaState.mute = Boolean(s.bgVideoMute);
-        if (bgVideoMute) bgVideoMute.checked = bgMediaState.mute;
-    }
+    bgMediaInitialized = true;
 
     document.querySelectorAll('.nav-popup-item').forEach(item => {
         const setting = item.getAttribute('data-setting');
@@ -2626,12 +2747,13 @@ function gatherSettings() {
         defMain:         get('defMain'),
         defLoc:          get('defLoc'),
         fontSize:        currentFontSize + 'vw',
-        bgMediaType:     localBgMedia.objectUrl ? 'none' : bgMediaState.type,
-        bgMediaUrl:      localBgMedia.objectUrl ? '' : bgMediaState.url,
-        bgMediaDim:      bgMediaState.dim,
-        bgMediaBlur:     bgMediaState.blur,
-        bgVideoLoop:     bgMediaState.loop,
-        bgVideoMute:     bgMediaState.mute,
+        bgMediaType:     liveLocalBgMedia.objectUrl ? 'none' : liveBgMedia.type,
+        bgMediaUrl:      liveLocalBgMedia.objectUrl ? '' : liveBgMedia.url,
+        bgMediaDim:      liveBgMedia.dim,
+        bgMediaBlur:     liveBgMedia.blur,
+        bgVideoLoop:     liveBgMedia.loop,
+        bgVideoMute:     liveBgMedia.mute,
+        hideDefaultText: Boolean(liveBgMedia.hideDefaultText),
         eventTheme:             eventState.eventTheme || 'none',
         activeTextPresetId:     eventState.activeTextPresetId || 'regular',
         countdownEnabled:       Boolean(eventState.countdownEnabled),

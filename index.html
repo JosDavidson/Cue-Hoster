@@ -619,7 +619,7 @@
                 <div id="popupBgMedia" class="nav-popup nav-popup--media hidden">
                     <div class="popup-media-header">
                         <span class="popup-title">Background Media</span>
-                        <span class="status-pill status-pill--ready">Image / Video</span>
+                        <span id="bgMediaStagePill" class="status-pill status-pill--ready">Preview → Go Live</span>
                     </div>
 
                     <div class="media-type-segment" role="group" aria-label="Background media type">
@@ -687,6 +687,16 @@
                                 <input type="checkbox" id="bgVideoMute" checked>
                                 <span>Mute audio</span>
                             </label>
+                        </div>
+
+                        <div class="media-default-toggle-row">
+                            <label class="toggle-check toggle-check--prominent">
+                                <input type="checkbox" id="bgHideDefaultText">
+                                <span>Hide default text (media only)</span>
+                            </label>
+                            <p class="media-note" style="margin-top:4px;">
+                                Changes appear in <strong>Preview</strong> only until you click <strong>Go Live</strong>.
+                            </p>
                         </div>
                     </div>
                 </div>

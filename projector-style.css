@@ -38,6 +38,12 @@ body {
     object-fit: cover;
     z-index: 0;
     pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.85s ease;
+}
+
+.bg-media.is-visible {
+    opacity: 1;
 }
 
 .bg-media.hidden {
@@ -50,7 +56,7 @@ body {
     background: rgba(0, 0, 0, 0);
     z-index: 1;
     pointer-events: none;
-    transition: background 0.3s ease;
+    transition: background 0.65s ease;
 }
 
 .gradient-overlay {
@@ -118,10 +124,11 @@ body {
     text-shadow: 0 4px 16px rgba(0, 0, 0, 0.8), 0 2px 4px rgba(0, 0, 0, 0.6);
     opacity: 0;
     transform: none;
-    filter: blur(0);
-    transition: opacity 0.55s ease-out, transform 0.55s ease-out, filter 0.65s ease-out;
+    filter: none;
+    transition: opacity 0.25s ease-out;
     white-space: pre-wrap;
     word-break: break-word;
+    will-change: opacity, transform, filter;
 }
 
 /* Fallback if no animation class is assigned */
@@ -129,51 +136,46 @@ body {
     opacity: 1;
 }
 
-/* Animations */
-.slide-text.fade {
-    transform: translateY(0);
+/* Keyframe Animations (always replay cleanly on slide change & selection) */
+@keyframes textAnimFade {
+    from { opacity: 0; }
+    to   { opacity: 1; }
+}
+@keyframes textAnimSlideUp {
+    from { opacity: 0; transform: translateY(48px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes textAnimSlideLeft {
+    from { opacity: 0; transform: translateX(85px); }
+    to   { opacity: 1; transform: translateX(0); }
+}
+@keyframes textAnimZoomIn {
+    from { opacity: 0; transform: scale(0.8); }
+    to   { opacity: 1; transform: scale(1); }
+}
+@keyframes textAnimBlurReveal {
+    from { opacity: 0; filter: blur(20px); transform: scale(1.06); }
+    to   { opacity: 1; filter: blur(0px);  transform: scale(1); }
 }
 
 .slide-text.fade.show {
-    opacity: 1;
-}
-
-.slide-text.slide-up {
-    transform: translateY(40px);
+    animation: textAnimFade 0.55s ease-out both;
 }
 
 .slide-text.slide-up.show {
-    opacity: 1;
-    transform: translateY(0);
-}
-
-.slide-text.slide-left {
-    transform: translateX(60px);
+    animation: textAnimSlideUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .slide-text.slide-left.show {
-    opacity: 1;
-    transform: translateX(0);
-}
-
-.slide-text.zoom-in {
-    transform: scale(0.8);
+    animation: textAnimSlideLeft 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .slide-text.zoom-in.show {
-    opacity: 1;
-    transform: scale(1);
-}
-
-.slide-text.blur-reveal {
-    filter: blur(18px);
-    transform: scale(1.04);
+    animation: textAnimZoomIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .slide-text.blur-reveal.show {
-    opacity: 1;
-    filter: blur(0);
-    transform: scale(1);
+    animation: textAnimBlurReveal 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .default-text {
