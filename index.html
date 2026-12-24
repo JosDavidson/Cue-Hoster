@@ -1041,6 +1041,41 @@
         </div>
     </div>
 
+    <!-- ── Edit Single Slide Modal ── -->
+    <div id="editSlideModal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div class="modal-title-stack">
+                    <h3 id="editSlideModalTitle">Edit Slide</h3>
+                    <span id="editSlideModalSub" class="modal-subtitle"></span>
+                </div>
+                <button id="closeEditSlideModalBtn" class="icon-btn" aria-label="Close modal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group hidden" id="editSlideRefGroup">
+                    <label for="editSlideRefInput">Reference Label</label>
+                    <input type="text" id="editSlideRefInput" placeholder="e.g. யோவான் 3:16">
+                </div>
+                <div class="form-group">
+                    <label for="editSlideTextarea">Slide Text</label>
+                    <textarea id="editSlideTextarea" class="edit-slide-textarea" rows="8"
+                        placeholder="Edit the text for this slide..."></textarea>
+                </div>
+                <div class="edit-slide-meta-row">
+                    <label class="toggle-check hidden" id="editSlideLiveWrap">
+                        <input type="checkbox" id="editSlideUpdateLive" checked>
+                        <span>Also update live screen now</span>
+                    </label>
+                    <span id="editSlideBackendNote" class="media-note">Changes commit immediately to Firebase backend. (Ctrl+Enter to save)</span>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="cancelEditSlideBtn" class="secondary-btn">Cancel</button>
+                <button id="saveSingleSlideBtn" class="primary-btn">Save Slide</button>
+            </div>
+        </div>
+    </div>
+
     <!-- ── About View Modal/Overlay ── -->
     <div id="about-view" class="about-container hidden">
         <button id="closeAboutBtn" class="close-about-btn" title="Back to Dashboard">

@@ -1034,8 +1034,22 @@ function renderSlideList(slides, defaultRef = '', slideRefs = null) {
 
         bodyWrap.appendChild(txtDiv);
         bodyWrap.appendChild(tagsDiv);
+
+        const editSlideBtn = document.createElement('button');
+        editSlideBtn.type = 'button';
+        editSlideBtn.className = 'slide-edit-btn';
+        editSlideBtn.title = `Edit Slide ${index + 1}`;
+        editSlideBtn.setAttribute('aria-label', `Edit Slide ${index + 1}`);
+        editSlideBtn.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>`;
+        editSlideBtn.onclick = (e) => {
+            e.stopPropagation();
+            openEditSlideModal(index);
+        };
+        editSlideBtn.ondblclick = (e) => e.stopPropagation();
+
         div.appendChild(numDiv);
         div.appendChild(bodyWrap);
+        div.appendChild(editSlideBtn);
 
         div.onclick = () => presentSlide(index, slideContent, slideRef);
         div.ondblclick = () => {
@@ -3600,6 +3614,7 @@ document.addEventListener('keydown', (e) => {
     } else if (e.key === 'Escape') {
         closeModal();
         closeFolderModal();
+        closeEditSlideModal();
         searchOnlineModal.classList.add('hidden');
         closeAllNavPopups();
         if (shortcutsPopover) shortcutsPopover.classList.add('hidden');
@@ -4346,6 +4361,183 @@ document.querySelectorAll('.fx-chip-btn').forEach(btn => {
 
 // Keep portal countdown readout ticking smoothly every second
 setInterval(updateCountdownDisplayTick, 1000);
+
+// ═══════════════════════════════════════════════
+//  Single-Slide Editor Modal (Commits to Firebase Backend)
+// ═══════════════════════════════════════════════
+let editingSlideIdx = -1;
+
+const editSlideModal         = document.getElementById('editSlideModal');
+const editSlideModalTitle    = document.getElementById('editSlideModalTitle');
+const editSlideModalSub      = document.getElementById('editSlideModalSub');
+const closeEditSlideModalBtn = document.getElementById('closeEditSlideModalBtn');
+const cancelEditSlideBtn     = document.getElementById('cancelEditSlideBtn');
+const saveSingleSlideBtn     = document.getElementById('saveSingleSlideBtn');
+const editSlideTextarea      = document.getElementById('editSlideTextarea');
+const editSlideRefGroup      = document.getElementById('editSlideRefGroup');
+const editSlideRefInput      = document.getElementById('editSlideRefInput');
+const editSlideLiveWrap      = document.getElementById('editSlideLiveWrap');
+const editSlideUpdateLive    = document.getElementById('editSlideUpdateLive');
+const editSlideBackendNote   = document.getElementById('editSlideBackendNote');
+
+function openEditSlideModal(slideIdx) {
+    const active = getActivePresentation();
+    if (!active || !active.slides || slideIdx < 0 || slideIdx >= active.slides.length) return;
+
+    editingSlideIdx = slideIdx;
+    const isTemp = Boolean(tempPresentation);
+    const activeId = getActivePresentationId();
+    const isThisSlideLive = liveContent !== null && livePageId === activeId && liveSlideIndex === slideIdx;
+    const slideRef = (Array.isArray(active.slideRefs) && active.slideRefs[slideIdx]) ? active.slideRefs[slideIdx] : (active.reference || '');
+
+    if (editSlideModalTitle) editSlideModalTitle.textContent = `Edit Slide ${slideIdx + 1}`;
+    if (editSlideModalSub) editSlideModalSub.textContent = active.title || '';
+    if (editSlideTextarea) editSlideTextarea.value = active.slides[slideIdx] || '';
+
+    const showRef = Boolean(slideRef) || (isTemp && tempPresentation.source === 'bible');
+    if (editSlideRefGroup) editSlideRefGroup.classList.toggle('hidden', !showRef);
+    if (editSlideRefInput) editSlideRefInput.value = slideRef;
+
+    if (editSlideLiveWrap) editSlideLiveWrap.classList.toggle('hidden', !isThisSlideLive);
+    if (editSlideUpdateLive) editSlideUpdateLive.checked = true;
+
+    if (editSlideBackendNote) {
+        editSlideBackendNote.textContent = isTemp
+            ? 'Updates on stage immediately. Use "Save to Library" to store permanently in Firebase.'
+            : 'Changes commit immediately to Firebase backend. (Ctrl+Enter to save)';
+    }
+
+    if (editSlideModal) {
+        editSlideModal.classList.remove('hidden');
+        setTimeout(() => editSlideTextarea?.focus(), 40);
+    }
+}
+
+function closeEditSlideModal() {
+    if (editSlideModal) editSlideModal.classList.add('hidden');
+    editingSlideIdx = -1;
+}
+
+function saveSingleSlide() {
+    const active = getActivePresentation();
+    if (!active || editingSlideIdx === -1) return;
+
+    const newText = (editSlideTextarea?.value || '').trim();
+    if (!newText) {
+        showToast('Slide text cannot be empty');
+        editSlideTextarea?.focus();
+        return;
+    }
+
+    const idx = editingSlideIdx;
+    const prevActiveId = getActivePresentationId();
+    const prevStagedIdx = currentSlideIndex;
+    const wasStaged = prevStagedIdx === idx;
+    const wasLive = liveContent !== null && livePageId === prevActiveId && liveSlideIndex === idx;
+    const pushLiveNow = wasLive && Boolean(editSlideUpdateLive?.checked);
+    const refEdited = editSlideRefGroup && !editSlideRefGroup.classList.contains('hidden');
+    const newRef = refEdited ? (editSlideRefInput?.value || '').trim() : ((Array.isArray(active.slideRefs) && active.slideRefs[idx]) || active.reference || '');
+
+    let newActiveId = prevActiveId;
+
+    if (tempPresentation) {
+        // Temporary lyrics/Bible item on stage
+        tempPresentation.slides[idx] = newText;
+        if (refEdited) {
+            if (!Array.isArray(tempPresentation.slideRefs)) {
+                tempPresentation.slideRefs = tempPresentation.slides.map(() => tempPresentation.reference || '');
+            }
+            tempPresentation.slideRefs[idx] = newRef;
+        }
+        renderSlideList(tempPresentation.slides, tempPresentation.reference || '', tempPresentation.slideRefs);
+        showToast(`Slide ${idx + 1} updated on stage!`);
+    } else {
+        // Library page: persist immediately to Firebase backend!
+        const page = currentData[currentPageIndex];
+        if (!page) {
+            closeEditSlideModal();
+            return;
+        }
+
+        const updatedSlides = [...page.slides];
+        updatedSlides[idx] = newText;
+        const updatedSubtitle = updatedSlides[0] ? updatedSlides[0].split('\n')[0].substring(0, 50) : '';
+
+        let customArr = JSON.parse(localStorage.getItem('custom_church_pages') || '[]');
+
+        if (typeof page.id === 'string' && page.id.startsWith('custom_')) {
+            page.slides = updatedSlides;
+            page.subtitle = updatedSubtitle;
+            const cIdx = customArr.findIndex(p => p.id === page.id);
+            if (cIdx !== -1) {
+                customArr[cIdx].slides = updatedSlides;
+                customArr[cIdx].subtitle = updatedSubtitle;
+            }
+        } else {
+            // Built-in page from worship_methods.json -> clone in-place as custom page so backend stores the edit
+            deletedPages.push(page.id);
+            localStorage.setItem('church_deleted_pages', JSON.stringify(deletedPages));
+            const replacement = {
+                id: `custom_${Date.now()}`,
+                title: page.title,
+                subtitle: updatedSubtitle,
+                title_en: page.title_en || '',
+                folderId: page.folderId || null,
+                slides: updatedSlides
+            };
+            newActiveId = replacement.id;
+            currentData[currentPageIndex] = replacement;
+            customArr.push(replacement);
+        }
+
+        localStorage.setItem('custom_church_pages', JSON.stringify(customArr));
+        // Commit order + customPages + deletedPages straight to Firebase backend
+        saveOrder();
+        renderPageList(currentData);
+        renderSlideList(currentData[currentPageIndex].slides);
+
+        // Keep live highlight attached if a built-in page was converted in-place
+        if (livePageId === prevActiveId) {
+            livePageId = newActiveId;
+        }
+
+        showToast(`Slide ${idx + 1} saved to backend!`);
+    }
+
+    // Restore selection & update Preview / Live screen seamlessly
+    if (wasStaged || pushLiveNow) {
+        currentSlideIndex = idx;
+        stagedContent = newText;
+        stagedReference = newRef;
+    } else if (prevStagedIdx !== -1 && prevStagedIdx < slideBlocks.length) {
+        currentSlideIndex = prevStagedIdx;
+    }
+
+    if (pushLiveNow) {
+        liveContent = newText;
+        liveReference = newRef;
+        livePageId = newActiveId;
+        liveSlideIndex = idx;
+        sendCommand('show_slide', { content: newText, reference: newRef });
+    }
+
+    refreshSlideCardStates();
+    updatePreviewBoxesUI();
+    closeEditSlideModal();
+}
+
+closeEditSlideModalBtn?.addEventListener('click', closeEditSlideModal);
+cancelEditSlideBtn?.addEventListener('click', closeEditSlideModal);
+saveSingleSlideBtn?.addEventListener('click', saveSingleSlide);
+editSlideModal?.addEventListener('click', (e) => {
+    if (e.target === editSlideModal) closeEditSlideModal();
+});
+editSlideTextarea?.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        e.preventDefault();
+        saveSingleSlide();
+    }
+});
 
 // ═══════════════════════════════════════════════
 //  Init
