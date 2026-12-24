@@ -15,10 +15,23 @@ const firebaseConfig = {
 firebase.initializeApp(firebaseConfig);
 const db = firebase.database();
 
-// BroadcastChannel for zero-latency local image/video preview in same-browser projector window
+// BroadcastChannels for direct zero-latency sync with same-browser projector window
 const localMediaChannel = (typeof BroadcastChannel !== 'undefined')
     ? new BroadcastChannel('cue_local_media')
     : null;
+const liveSyncChannel = (typeof BroadcastChannel !== 'undefined')
+    ? new BroadcastChannel('cue_live_sync')
+    : null;
+
+function broadcastLiveSync(msg) {
+    if (!liveSyncChannel) return;
+    try { liveSyncChannel.postMessage(msg); } catch (_) { /* ignore */ }
+}
+
+let lastSettingsLocalSaveAt = 0;
+let lastLibrarySig = '';
+let saveSettingsTimer = null;
+let useCustomTextColor = false;
 
 function setSyncStatus(text, ok = true) {
     const syncLabel = document.getElementById('syncLabel');
@@ -30,12 +43,12 @@ function setSyncStatus(text, ok = true) {
     }
 }
 
-function sendCommand(action, payload = {}) {
-    db.ref('projectorCommand').set({
-        action,
-        ...payload,
-        timestamp: Date.now()
-    }).then(() => {
+function sendCommand(action, payload = {}, skipLocalBroadcast = false) {
+    const packet = { action, ...payload, timestamp: Date.now() };
+    // 1. Direct instant path to same-browser projector (<1ms)
+    if (!skipLocalBroadcast) broadcastLiveSync(packet);
+    // 2. Backend Firebase sync for remote phones/tablets/second PCs
+    db.ref('projectorCommand').set(packet).then(() => {
         setSyncStatus('Synced', true);
     }).catch(error => {
         console.error("Firebase update failed:", error);
@@ -282,6 +295,7 @@ const saveSettingsBtn        = document.getElementById('saveSettingsBtn');
 const searchOnlineBtn        = document.getElementById('searchOnlineBtn');
 const pageActions            = document.getElementById('pageActions');
 const saveTempToLibraryBtn   = document.getElementById('saveTempToLibraryBtn');
+const copyPageBtn            = document.getElementById('copyPageBtn');
 const editPageBtn            = document.getElementById('editPageBtn');
 const deletePageBtn          = document.getElementById('deletePageBtn');
 const topSection             = document.getElementById('topSection');
@@ -355,34 +369,55 @@ function startFirebaseSync() {
             return;
         }
 
-        customFolders = state.customFolders || [];
+        const customPages = state.customPages || [];
+        const folderOverrides = state.folderOverrides || {};
+        const pageOrder = state.pageOrder || [];
+        const nextFolders = state.customFolders || [];
+        const nextExpanded = state.expandedFolders || {};
+        const nextDeleted = state.deletedPages || [];
+        const nextPresets = state.customTextPresets || [];
+
+        const nextLibSig = JSON.stringify({
+            f: nextFolders,
+            e: nextExpanded,
+            d: nextDeleted,
+            p: customPages,
+            o: folderOverrides,
+            ord: pageOrder
+        });
+
+        customFolders = nextFolders;
         localStorage.setItem('church_custom_folders', JSON.stringify(customFolders));
 
-        expandedFolders = state.expandedFolders || {};
+        expandedFolders = nextExpanded;
         localStorage.setItem('church_expanded_folders', JSON.stringify(expandedFolders));
 
-        deletedPages = state.deletedPages || [];
+        deletedPages = nextDeleted;
         localStorage.setItem('church_deleted_pages', JSON.stringify(deletedPages));
 
-        customTextPresets = state.customTextPresets || [];
-        localStorage.setItem('cue_custom_text_presets', JSON.stringify(customTextPresets));
-        renderDefaultTextPresets();
-
-        const customPages = state.customPages || [];
         localStorage.setItem('custom_church_pages', JSON.stringify(customPages));
-
-        const folderOverrides = state.folderOverrides || {};
         localStorage.setItem('church_built_in_folder_overrides', JSON.stringify(folderOverrides));
-
-        const pageOrder = state.pageOrder || [];
         localStorage.setItem('church_page_order', JSON.stringify(pageOrder));
 
-        if (state.settings) {
+        const nextPresetsSig = JSON.stringify(nextPresets);
+        if (JSON.stringify(customTextPresets) !== nextPresetsSig) {
+            customTextPresets = nextPresets;
+            localStorage.setItem('cue_custom_text_presets', JSON.stringify(customTextPresets));
+            renderDefaultTextPresets();
+        }
+
+        // Ignore stale Firebase echo right after a local settings edit (stops color picker snap-back)
+        const remoteFresh = !state.settings || !state.lastUpdated || (Date.now() - lastSettingsLocalSaveAt > 900);
+        if (state.settings && remoteFresh) {
             localStorage.setItem('church_projector_settings', JSON.stringify(state.settings));
             applySettingsToNavbar(state.settings);
         }
 
-        rebuildData();
+        // Optimization: skip expensive sidebar DOM rebuild when only settings/colors changed!
+        if (nextLibSig !== lastLibrarySig) {
+            lastLibrarySig = nextLibSig;
+            rebuildData();
+        }
     });
 }
 
@@ -631,6 +666,7 @@ function renderPageList(data) {
     }
 
     const folders = getFolders();
+    const hasClipboard = Boolean(libraryClipboard);
 
     folders.forEach(folder => {
         const folderLi = document.createElement('li');
@@ -642,6 +678,25 @@ function renderPageList(data) {
             return acc;
         }, []);
 
+        const copyBtnHtml = `
+            <button class="icon-btn folder-action-btn" onclick="copyFolder('${escapeHtml(folder.id)}')" title="Copy folder &amp; all files inside">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+            </button>
+        `;
+        const pasteBtnHtml = hasClipboard ? `
+            <button class="icon-btn folder-action-btn folder-paste-btn" onclick="pasteClipboardIntoFolder('${escapeHtml(folder.id)}')" title="Paste copied item into this folder">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect></svg>
+            </button>
+        ` : '';
+        const manageBtnsHtml = !folder.isDefault ? `
+            <button class="icon-btn folder-action-btn" onclick="openFolderEditModal('${escapeHtml(folder.id)}')" title="Rename Folder">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+            </button>
+            <button class="icon-btn folder-action-btn" onclick="deleteFolder('${escapeHtml(folder.id)}')" title="Delete Folder" style="color: var(--danger);">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+            </button>
+        ` : '';
+
         folderLi.innerHTML = `
             <div class="folder-header" data-folder-id="${escapeHtml(folder.id)}">
                 <span class="folder-toggle-icon">${isExpanded ? '▼' : '▶'}</span>
@@ -650,16 +705,9 @@ function renderPageList(data) {
                 </svg>
                 <span class="folder-title">${escapeHtml(folder.title)}</span>
                 <span class="folder-count">${folderPages.length}</span>
-                ${!folder.isDefault ? `
-                    <div class="folder-actions" onclick="event.stopPropagation();">
-                        <button class="icon-btn folder-action-btn" onclick="openFolderEditModal('${escapeHtml(folder.id)}')" title="Rename Folder">
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
-                        </button>
-                        <button class="icon-btn folder-action-btn" onclick="deleteFolder('${escapeHtml(folder.id)}')" title="Delete Folder" style="color: var(--danger);">
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-                        </button>
-                    </div>
-                ` : ''}
+                <div class="folder-actions" onclick="event.stopPropagation();">
+                    ${pasteBtnHtml}${copyBtnHtml}${manageBtnsHtml}
+                </div>
             </div>
         `;
 
@@ -736,8 +784,18 @@ function createPageItem(page, index) {
     }
 
     li.innerHTML = `
-        <div class="page-title-main">${escapeHtml(page.title)}</div>
-        ${page.subtitle ? `<div class="page-title-sub">${escapeHtml(page.subtitle)}</div>` : ''}
+        <div class="page-item-text">
+            <div class="page-title-main">${escapeHtml(page.title)}</div>
+            ${page.subtitle ? `<div class="page-title-sub">${escapeHtml(page.subtitle)}</div>` : ''}
+        </div>
+        <div class="page-item-actions" onclick="event.stopPropagation();">
+            <button type="button" class="page-copy-btn" title="Copy page" onclick="copyPageById(${JSON.stringify(page.id).replace(/"/g, '&quot;')})">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                </svg>
+            </button>
+        </div>
     `;
 
     li.addEventListener('dragstart', handleDragStart);
@@ -794,6 +852,7 @@ function updatePresentationHeader(title, slideCount, sourceType = 'library') {
 
     const isTemp = sourceType !== 'library';
     if (saveTempToLibraryBtn) saveTempToLibraryBtn.classList.toggle('hidden', !isTemp);
+    if (copyPageBtn) copyPageBtn.classList.toggle('hidden', isTemp);
     if (editPageBtn) editPageBtn.classList.toggle('hidden', isTemp);
     if (deletePageBtn) deletePageBtn.classList.toggle('hidden', isTemp);
 }
@@ -1144,6 +1203,10 @@ if (toggleStageSizeBtn && topSection) {
         const expanded = topSection.classList.toggle('stage-expanded');
         toggleStageSizeBtn.classList.toggle('active', expanded);
         localStorage.setItem('cue_stage_expanded', String(expanded));
+        const mainMax = mainContentEl ? (mainContentEl.clientWidth - 28) : 1140;
+        panelLayout.stageMaxWidth = expanded ? Math.min(mainMax, 1140) : DEFAULT_PANEL_LAYOUT.stageMaxWidth;
+        savePanelLayout();
+        applyPanelLayout();
     });
 }
 
@@ -1230,46 +1293,449 @@ sidebarTabs.forEach(tab => {
 });
 
 // ═══════════════════════════════════════════════
-//  Resizable Sidebar Splitter (Desktop)
+//  Panel Resize & Move Layout System (Desktop)
 // ═══════════════════════════════════════════════
-const sidebarEl = document.getElementById('sidebar');
-const sidebarResizer = document.getElementById('sidebarResizer');
+const DEFAULT_PANEL_LAYOUT = {
+    sidebarWidth: 320,
+    sidebarSide: 'left',     // 'left' | 'right'
+    stageMaxWidth: 860,      // 380..1800 px
+    previewSplit: 50,        // 25..75 (% left panel share)
+    previewsSwapped: false,  // false = Preview | Live, true = Live | Preview
+    stagePosition: 'top'     // 'top' | 'bottom'
+};
 
-if (sidebarEl && sidebarResizer) {
-    const savedWidth = parseInt(localStorage.getItem('cue_sidebar_width'), 10);
-    if (savedWidth >= 260 && savedWidth <= 480) {
-        sidebarEl.style.width = `${savedWidth}px`;
-    }
-
-    let isResizing = false;
-
-    sidebarResizer.addEventListener('pointerdown', (e) => {
-        if (window.innerWidth <= 768) return;
-        isResizing = true;
-        sidebarResizer.classList.add('dragging');
-        document.body.classList.add('resizing-sidebar');
-        sidebarResizer.setPointerCapture(e.pointerId);
-    });
-
-    sidebarResizer.addEventListener('pointermove', (e) => {
-        if (!isResizing) return;
-        const clamped = Math.min(480, Math.max(260, e.clientX));
-        sidebarEl.style.width = `${clamped}px`;
-    });
-
-    const stopResize = (e) => {
-        if (!isResizing) return;
-        isResizing = false;
-        sidebarResizer.classList.remove('dragging');
-        document.body.classList.remove('resizing-sidebar');
-        try { sidebarResizer.releasePointerCapture(e.pointerId); } catch (_) { /* ignore */ }
-        const finalWidth = Math.round(sidebarEl.getBoundingClientRect().width);
-        localStorage.setItem('cue_sidebar_width', String(finalWidth));
+let panelLayout = (() => {
+    try {
+        const saved = JSON.parse(localStorage.getItem('cue_panel_layout_v1') || 'null');
+        if (saved && typeof saved === 'object') return { ...DEFAULT_PANEL_LAYOUT, ...saved };
+    } catch (_) { /* ignore */ }
+    const legacyWidth = parseInt(localStorage.getItem('cue_sidebar_width'), 10);
+    return {
+        ...DEFAULT_PANEL_LAYOUT,
+        sidebarWidth: (legacyWidth >= 220 && legacyWidth <= 560) ? legacyWidth : DEFAULT_PANEL_LAYOUT.sidebarWidth
     };
+})();
 
-    sidebarResizer.addEventListener('pointerup', stopResize);
-    sidebarResizer.addEventListener('pointercancel', stopResize);
+const appContainerEl       = document.getElementById('appContainer');
+const mainContentEl        = document.getElementById('mainContent');
+const sidebarEl            = document.getElementById('sidebar');
+const sidebarResizer       = document.getElementById('sidebarResizer');
+const stageResizeRow       = document.getElementById('stageResizeRow');
+const dualPreviewSection   = document.getElementById('dualPreviewSection');
+const stageEdgeLeftResizer = document.getElementById('stageEdgeLeftResizer');
+const stageEdgeRightResizer= document.getElementById('stageEdgeRightResizer');
+const previewSplitResizer  = document.getElementById('previewSplitResizer');
+const stageVerticalResizer = document.getElementById('stageVerticalResizer');
+const swapSidebarSideBtn   = document.getElementById('swapSidebarSideBtn');
+const swapStageOrderBtn    = document.getElementById('swapStageOrderBtn');
+const resetLayoutBtn       = document.getElementById('resetLayoutBtn');
+
+function isLayoutCustomized() {
+    return (
+        panelLayout.sidebarWidth !== DEFAULT_PANEL_LAYOUT.sidebarWidth ||
+        panelLayout.sidebarSide !== DEFAULT_PANEL_LAYOUT.sidebarSide ||
+        panelLayout.stageMaxWidth !== DEFAULT_PANEL_LAYOUT.stageMaxWidth ||
+        panelLayout.previewSplit !== DEFAULT_PANEL_LAYOUT.previewSplit ||
+        panelLayout.previewsSwapped !== DEFAULT_PANEL_LAYOUT.previewsSwapped ||
+        panelLayout.stagePosition !== DEFAULT_PANEL_LAYOUT.stagePosition
+    );
 }
+
+function savePanelLayout() {
+    localStorage.setItem('cue_panel_layout_v1', JSON.stringify(panelLayout));
+    localStorage.setItem('cue_sidebar_width', String(panelLayout.sidebarWidth));
+}
+
+function applyPanelLayout() {
+    if (sidebarEl) {
+        sidebarEl.style.width = `${Math.min(560, Math.max(220, panelLayout.sidebarWidth))}px`;
+    }
+    if (appContainerEl) {
+        appContainerEl.classList.toggle('sidebar-right', panelLayout.sidebarSide === 'right');
+    }
+    if (mainContentEl) {
+        mainContentEl.classList.toggle('stage-bottom', panelLayout.stagePosition === 'bottom');
+    }
+    if (dualPreviewSection) {
+        dualPreviewSection.classList.toggle('previews-swapped', Boolean(panelLayout.previewsSwapped));
+        const leftPct = Math.min(75, Math.max(25, Number(panelLayout.previewSplit) || 50));
+        const rightPct = 100 - leftPct;
+        dualPreviewSection.style.setProperty('--preview-left-grow', String(panelLayout.previewsSwapped ? rightPct : leftPct));
+        dualPreviewSection.style.setProperty('--preview-right-grow', String(panelLayout.previewsSwapped ? leftPct : rightPct));
+    }
+    if (stageResizeRow) {
+        stageResizeRow.style.setProperty('--stage-max-w', `${Math.min(1800, Math.max(380, Number(panelLayout.stageMaxWidth) || 860))}px`);
+    }
+    if (resetLayoutBtn) {
+        resetLayoutBtn.classList.toggle('hidden', !isLayoutCustomized());
+    }
+}
+
+// Generic pointer drag helper
+function bindPointerDrag(handleEl, axis, onStart, onMove, onEnd) {
+    if (!handleEl) return;
+    let active = false;
+    let state = null;
+    handleEl.addEventListener('pointerdown', (e) => {
+        if (window.innerWidth <= 768) return;
+        e.preventDefault();
+        active = true;
+        handleEl.classList.add('dragging');
+        document.body.classList.add(axis === 'row' ? 'resizing-row' : 'resizing-col');
+        handleEl.setPointerCapture(e.pointerId);
+        state = onStart ? onStart(e) : null;
+    });
+    handleEl.addEventListener('pointermove', (e) => {
+        if (!active) return;
+        onMove(e, state);
+    });
+    const finish = (e) => {
+        if (!active) return;
+        active = false;
+        handleEl.classList.remove('dragging');
+        document.body.classList.remove('resizing-col', 'resizing-row');
+        try { handleEl.releasePointerCapture(e.pointerId); } catch (_) { /* ignore */ }
+        if (onEnd) onEnd(e, state);
+        savePanelLayout();
+        applyPanelLayout();
+    };
+    handleEl.addEventListener('pointerup', finish);
+    handleEl.addEventListener('pointercancel', finish);
+}
+
+// 1. Sidebar ↔ Main Content resizer (works whether sidebar is on left OR right!)
+bindPointerDrag(
+    sidebarResizer,
+    'col',
+    () => null,
+    (e) => {
+        const raw = panelLayout.sidebarSide === 'right' ? (window.innerWidth - e.clientX) : e.clientX;
+        panelLayout.sidebarWidth = Math.round(Math.min(560, Math.max(220, raw)));
+        applyPanelLayout();
+    }
+);
+
+// 2. Left & Right Outer Edge Resizers on Preview Stage
+bindPointerDrag(
+    stageEdgeLeftResizer,
+    'col',
+    (e) => ({ startX: e.clientX, startW: stageResizeRow ? stageResizeRow.getBoundingClientRect().width : panelLayout.stageMaxWidth }),
+    (e, st) => {
+        const mainMax = mainContentEl ? (mainContentEl.clientWidth - 28) : 1400;
+        const delta = (st.startX - e.clientX) * 2; // symmetric widening from centered stage
+        panelLayout.stageMaxWidth = Math.round(Math.min(mainMax, Math.max(380, st.startW + delta)));
+        applyPanelLayout();
+    }
+);
+bindPointerDrag(
+    stageEdgeRightResizer,
+    'col',
+    (e) => ({ startX: e.clientX, startW: stageResizeRow ? stageResizeRow.getBoundingClientRect().width : panelLayout.stageMaxWidth }),
+    (e, st) => {
+        const mainMax = mainContentEl ? (mainContentEl.clientWidth - 28) : 1400;
+        const delta = (e.clientX - st.startX) * 2;
+        panelLayout.stageMaxWidth = Math.round(Math.min(mainMax, Math.max(380, st.startW + delta)));
+        applyPanelLayout();
+    }
+);
+
+// 3. Center Splitter between Preview & On Screen panels
+bindPointerDrag(
+    previewSplitResizer,
+    'col',
+    () => dualPreviewSection.getBoundingClientRect(),
+    (e, rect) => {
+        if (!rect || rect.width <= 0) return;
+        const pct = ((e.clientX - rect.left) / rect.width) * 100;
+        panelLayout.previewSplit = Math.round(Math.min(75, Math.max(25, pct)));
+        applyPanelLayout();
+    }
+);
+
+// 4. Vertical Resizer between Preview Stage & Slide List
+bindPointerDrag(
+    stageVerticalResizer,
+    'row',
+    (e) => ({ startY: e.clientY, startW: stageResizeRow ? stageResizeRow.getBoundingClientRect().width : panelLayout.stageMaxWidth }),
+    (e, st) => {
+        const mainMax = mainContentEl ? (mainContentEl.clientWidth - 28) : 1400;
+        const dir = panelLayout.stagePosition === 'bottom' ? -1 : 1;
+        // Moving divider down enlarges 16:9 previews when stage is on top (~3.4x width factor)
+        const deltaW = (e.clientY - st.startY) * dir * 3.4;
+        panelLayout.stageMaxWidth = Math.round(Math.min(mainMax, Math.max(380, st.startW + deltaW)));
+        applyPanelLayout();
+    }
+);
+
+// 5. Header Quick Swap & Reset Buttons
+swapSidebarSideBtn?.addEventListener('click', () => {
+    panelLayout.sidebarSide = panelLayout.sidebarSide === 'left' ? 'right' : 'left';
+    savePanelLayout();
+    applyPanelLayout();
+    showToast(`Sidebar moved to ${panelLayout.sidebarSide}`);
+});
+
+swapStageOrderBtn?.addEventListener('click', () => {
+    panelLayout.stagePosition = panelLayout.stagePosition === 'top' ? 'bottom' : 'top';
+    savePanelLayout();
+    applyPanelLayout();
+    showToast(`Preview stage moved to ${panelLayout.stagePosition}`);
+});
+
+resetLayoutBtn?.addEventListener('click', () => {
+    panelLayout = { ...DEFAULT_PANEL_LAYOUT };
+    if (topSection) topSection.classList.remove('stage-expanded');
+    if (toggleStageSizeBtn) toggleStageSizeBtn.classList.remove('active');
+    localStorage.setItem('cue_stage_expanded', 'false');
+    savePanelLayout();
+    applyPanelLayout();
+    showToast('Panel layout reset to default');
+});
+
+// 6. Drag-to-Move Portions via ⋮⋮ Grips (Preview ↔ On Screen, Stage ↔ Slide List)
+let draggingPanelType = null;
+
+function setupPanelSwapDrag(gripEl, panelEl, type, partnerEl, onSwap) {
+    if (!gripEl || !panelEl || !partnerEl) return;
+    gripEl.addEventListener('pointerdown', () => {
+        panelEl.setAttribute('draggable', 'true');
+    });
+    panelEl.addEventListener('dragstart', (e) => {
+        if (panelEl.getAttribute('draggable') !== 'true') return;
+        draggingPanelType = type;
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/cue-panel', type);
+        panelEl.classList.add('dragging-panel');
+    });
+    panelEl.addEventListener('dragend', () => {
+        panelEl.setAttribute('draggable', 'false');
+        panelEl.classList.remove('dragging-panel');
+        partnerEl.classList.remove('drop-target-active');
+        draggingPanelType = null;
+    });
+    partnerEl.addEventListener('dragover', (e) => {
+        if (draggingPanelType !== type) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+        partnerEl.classList.add('drop-target-active');
+    });
+    partnerEl.addEventListener('dragleave', () => {
+        partnerEl.classList.remove('drop-target-active');
+    });
+    partnerEl.addEventListener('drop', (e) => {
+        if (draggingPanelType !== type) return;
+        e.preventDefault();
+        e.stopPropagation();
+        partnerEl.classList.remove('drop-target-active');
+        onSwap();
+        savePanelLayout();
+        applyPanelLayout();
+    });
+}
+
+setupPanelSwapDrag(
+    document.getElementById('previewDragGrip'),
+    document.getElementById('previewPanelWrap'),
+    'preview-pair',
+    document.getElementById('livePanelWrap'),
+    () => { panelLayout.previewsSwapped = !panelLayout.previewsSwapped; showToast('Swapped Preview ↔ On Screen'); }
+);
+setupPanelSwapDrag(
+    document.getElementById('liveDragGrip'),
+    document.getElementById('livePanelWrap'),
+    'preview-pair',
+    document.getElementById('previewPanelWrap'),
+    () => { panelLayout.previewsSwapped = !panelLayout.previewsSwapped; showToast('Swapped Preview ↔ On Screen'); }
+);
+setupPanelSwapDrag(
+    document.getElementById('stageDragGrip'),
+    topSection,
+    'vertical-pair',
+    document.getElementById('presentationSection'),
+    () => { panelLayout.stagePosition = panelLayout.stagePosition === 'top' ? 'bottom' : 'top'; showToast(`Preview stage moved to ${panelLayout.stagePosition}`); }
+);
+setupPanelSwapDrag(
+    document.getElementById('slidesDragGrip'),
+    document.getElementById('presentationSection'),
+    'vertical-pair',
+    topSection,
+    () => { panelLayout.stagePosition = panelLayout.stagePosition === 'top' ? 'bottom' : 'top'; showToast(`Preview stage moved to ${panelLayout.stagePosition}`); }
+);
+
+applyPanelLayout();
+
+// ═══════════════════════════════════════════════
+//  Folder & Page Copy / Paste Clipboard
+// ═══════════════════════════════════════════════
+let libraryClipboard = (() => {
+    try { return JSON.parse(localStorage.getItem('cue_library_clipboard') || 'null'); } catch (_) { return null; }
+})();
+
+const libraryClipboardBar = document.getElementById('libraryClipboardBar');
+const clipboardLabel      = document.getElementById('clipboardLabel');
+const pasteRootBtn        = document.getElementById('pasteRootBtn');
+const clearClipboardBtn   = document.getElementById('clearClipboardBtn');
+
+function saveClipboard(item) {
+    libraryClipboard = item;
+    if (item) localStorage.setItem('cue_library_clipboard', JSON.stringify(item));
+    else localStorage.removeItem('cue_library_clipboard');
+    renderClipboardBar();
+    renderPageList(currentData);
+}
+
+function renderClipboardBar() {
+    if (!libraryClipboardBar || !clipboardLabel) return;
+    if (!libraryClipboard) {
+        libraryClipboardBar.classList.add('hidden');
+        return;
+    }
+    libraryClipboardBar.classList.remove('hidden');
+    if (libraryClipboard.type === 'folder') {
+        const count = (libraryClipboard.pages || []).length;
+        clipboardLabel.textContent = `Folder: "${libraryClipboard.folder.title}" (${count} item${count === 1 ? '' : 's'})`;
+    } else {
+        clipboardLabel.textContent = `Page: "${libraryClipboard.page.title}"`;
+    }
+}
+
+function getUniqueFolderCopyName(baseTitle) {
+    const existing = new Set(getFolders().map(f => f.title.toLowerCase()));
+    const cleanBase = baseTitle.replace(/\s*\(Copy(?:\s+\d+)?\)$/i, '').trim();
+    let candidate = `${cleanBase} (Copy)`;
+    let n = 2;
+    while (existing.has(candidate.toLowerCase())) {
+        candidate = `${cleanBase} (Copy ${n++})`;
+    }
+    return candidate;
+}
+
+function copyFolder(folderId) {
+    const folder = getFolders().find(f => f.id === folderId);
+    if (!folder) return;
+    const pagesInside = currentData
+        .filter(p => p.folderId === folderId)
+        .map(p => ({
+            title: p.title,
+            subtitle: p.subtitle || '',
+            title_en: p.title_en || '',
+            slides: [...(p.slides || [])]
+        }));
+    saveClipboard({
+        type: 'folder',
+        folder: { title: folder.title },
+        pages: pagesInside
+    });
+    showToast(`Copied folder "${folder.title}" (${pagesInside.length} page${pagesInside.length === 1 ? '' : 's'})`);
+}
+
+function copyPageById(pageId) {
+    const page = currentData.find(p => String(p.id) === String(pageId));
+    if (!page) return;
+    saveClipboard({
+        type: 'page',
+        page: {
+            title: page.title,
+            subtitle: page.subtitle || '',
+            title_en: page.title_en || '',
+            slides: [...(page.slides || [])]
+        }
+    });
+    showToast(`Copied page "${page.title}"`);
+}
+
+function createCustomPageRecord(srcPage, targetFolderId, seq) {
+    return {
+        id: `custom_${Date.now()}_${seq}`,
+        title: srcPage.title,
+        subtitle: srcPage.subtitle || (srcPage.slides[0] ? srcPage.slides[0].split('\n')[0].substring(0, 50) : ''),
+        title_en: srcPage.title_en || '',
+        folderId: targetFolderId || null,
+        slides: [...(srcPage.slides || [])]
+    };
+}
+
+function pasteClipboardAtRoot() {
+    if (!libraryClipboard) return;
+    let customArr = JSON.parse(localStorage.getItem('custom_church_pages') || '[]');
+
+    if (libraryClipboard.type === 'folder') {
+        const newFolderName = getUniqueFolderCopyName(libraryClipboard.folder.title);
+        const newFolderId = `folder_${Date.now()}`;
+        customFolders.push({ id: newFolderId, title: newFolderName, isDefault: false });
+        localStorage.setItem('church_custom_folders', JSON.stringify(customFolders));
+        expandedFolders[newFolderId] = true;
+        localStorage.setItem('church_expanded_folders', JSON.stringify(expandedFolders));
+
+        const clonedPages = (libraryClipboard.pages || []).map((p, i) => createCustomPageRecord(p, newFolderId, i));
+        clonedPages.forEach(p => {
+            currentData.push(p);
+            customArr.push(p);
+        });
+        localStorage.setItem('custom_church_pages', JSON.stringify(customArr));
+        saveOrder(); // also calls syncStateToFirebase()
+        renderPageList(currentData);
+        showToast(`Pasted folder "${newFolderName}" with ${clonedPages.length} page(s)!`);
+    } else if (libraryClipboard.type === 'page') {
+        const cloned = createCustomPageRecord(libraryClipboard.page, null, 0);
+        currentData.unshift(cloned);
+        customArr.unshift(cloned);
+        localStorage.setItem('custom_church_pages', JSON.stringify(customArr));
+        saveOrder();
+        renderPageList(currentData);
+        const newIdx = currentData.findIndex(p => p.id === cloned.id);
+        if (newIdx !== -1) selectPage(newIdx);
+        showToast(`Pasted "${cloned.title}"`);
+    }
+}
+
+function pasteClipboardIntoFolder(targetFolderId) {
+    if (!libraryClipboard) return;
+    const folder = getFolders().find(f => f.id === targetFolderId);
+    if (!folder) return;
+    let customArr = JSON.parse(localStorage.getItem('custom_church_pages') || '[]');
+
+    if (libraryClipboard.type === 'folder') {
+        const clonedPages = (libraryClipboard.pages || []).map((p, i) => createCustomPageRecord(p, targetFolderId, i));
+        clonedPages.forEach(p => {
+            currentData.push(p);
+            customArr.push(p);
+        });
+        expandedFolders[targetFolderId] = true;
+        localStorage.setItem('church_expanded_folders', JSON.stringify(expandedFolders));
+        localStorage.setItem('custom_church_pages', JSON.stringify(customArr));
+        saveOrder();
+        renderPageList(currentData);
+        showToast(`Pasted ${clonedPages.length} page(s) into "${folder.title}"`);
+    } else if (libraryClipboard.type === 'page') {
+        const cloned = createCustomPageRecord(libraryClipboard.page, targetFolderId, 0);
+        currentData.push(cloned);
+        customArr.push(cloned);
+        expandedFolders[targetFolderId] = true;
+        localStorage.setItem('church_expanded_folders', JSON.stringify(expandedFolders));
+        localStorage.setItem('custom_church_pages', JSON.stringify(customArr));
+        saveOrder();
+        renderPageList(currentData);
+        const newIdx = currentData.findIndex(p => p.id === cloned.id);
+        if (newIdx !== -1) selectPage(newIdx);
+        showToast(`Pasted "${cloned.title}" into "${folder.title}"`);
+    }
+}
+
+pasteRootBtn?.addEventListener('click', pasteClipboardAtRoot);
+clearClipboardBtn?.addEventListener('click', () => {
+    saveClipboard(null);
+    showToast('Clipboard cleared');
+});
+copyPageBtn?.addEventListener('click', () => {
+    if (tempPresentation || currentPageIndex === -1 || !currentData[currentPageIndex]) return;
+    copyPageById(currentData[currentPageIndex].id);
+});
+
+window.copyFolder = copyFolder;
+window.copyPageById = copyPageById;
+window.pasteClipboardIntoFolder = pasteClipboardIntoFolder;
+renderClipboardBar();
 
 // ═══════════════════════════════════════════════
 //  Search Filter
@@ -1293,10 +1759,11 @@ openProjectorBtn.addEventListener('click', () => {
     window.open('projector.html', 'ChurchProjector', 'width=1280,height=720,menubar=no,toolbar=no,location=no,status=no');
     // Re-share ONLY the LIVE local file media (never un-pushed staged media!)
     setTimeout(() => {
+        pushSettingsDirect();
         if (liveLocalBgMedia.objectUrl && liveLocalBgMedia.type !== 'none') {
             broadcastLocalMedia();
         }
-    }, 800);
+    }, 650);
     showToast('Projector window opened!');
 });
 
@@ -2352,14 +2819,19 @@ document.querySelectorAll('#defSub1, #defSub2, #defMain, #defLoc').forEach(input
             closeAllNavPopups();
         }
     });
-    input.addEventListener('input', () => saveSettings(true));
+    input.addEventListener('input', () => {
+        pushSettingsDirect();
+        debouncedSaveSettings();
+    });
 });
 
-// Color pickers
+// Color pickers (direct 0ms update to previews & local projector + debounced Firebase sync)
 document.querySelectorAll('.nav-popup-field input[type="color"]').forEach(input => {
     input.addEventListener('input', () => {
+        if (input.id === 'textColor') useCustomTextColor = true;
         applyAppearanceToPreviews();
-        saveSettings(true);
+        pushSettingsDirect();
+        debouncedSaveSettings();
     });
 });
 
@@ -2379,6 +2851,7 @@ document.querySelectorAll('#textColorPresets .swatch-btn').forEach(btn => {
     btn.addEventListener('click', () => {
         const textColorEl = document.getElementById('textColor');
         if (textColorEl) textColorEl.value = btn.dataset.color;
+        useCustomTextColor = true;
         applyAppearanceToPreviews();
         saveSettings(false);
     });
@@ -2651,7 +3124,13 @@ if (bgHideDefaultText) {
 //  Settings Persistence & Sync
 // ═══════════════════════════════════════════════
 function applySettingsToNavbar(s) {
-    const set = (id, val) => { const el = document.getElementById(id); if (el && val !== undefined) el.value = val; };
+    const set = (id, val) => {
+        const el = document.getElementById(id);
+        if (!el || val === undefined) return;
+        // Never yank focus / overwrite an input while the user is actively dragging or typing
+        if (document.activeElement === el) return;
+        el.value = val;
+    };
     set('motionType',       s.motionType       || 'float-up');
     set('bgGradientStart',  s.bgGradientStart  || '#10172b');
     set('bgGradientEnd',    s.bgGradientEnd    || '#040711');
@@ -2661,6 +3140,10 @@ function applySettingsToNavbar(s) {
     set('defSub2',          s.defSub2          || 'திருநெல்வேலி திருமண்டலம்');
     set('defMain',          s.defMain          || 'தூய யோவான் ஆலயம்');
     set('defLoc',           s.defLoc           || 'சாந்தபுரம்');
+
+    if (s.useCustomTextColor !== undefined) {
+        useCustomTextColor = Boolean(s.useCustomTextColor);
+    }
 
     applyTextAlignmentToUI(s.textAlign || 'justify');
 
@@ -2740,6 +3223,7 @@ function gatherSettings() {
         bgGradientStart: get('bgGradientStart'),
         bgGradientEnd:   get('bgGradientEnd'),
         textColor:       get('textColor'),
+        useCustomTextColor: Boolean(useCustomTextColor),
         textAnimation:   get('textAnimation'),
         textAlign:       get('textAlign') || 'justify',
         defSub1:         get('defSub1'),
@@ -2765,11 +3249,30 @@ function gatherSettings() {
     };
 }
 
-function saveSettings(silent = false) {
+function pushSettingsDirect() {
     const settings = gatherSettings();
     localStorage.setItem('church_projector_settings', JSON.stringify(settings));
+    broadcastLiveSync({ action: 'update_settings', settings, timestamp: Date.now() });
+    return settings;
+}
+
+function debouncedSaveSettings(delay = 140) {
+    if (saveSettingsTimer) clearTimeout(saveSettingsTimer);
+    saveSettingsTimer = setTimeout(() => {
+        saveSettingsTimer = null;
+        saveSettings(true);
+    }, delay);
+}
+
+function saveSettings(silent = false) {
+    if (saveSettingsTimer) {
+        clearTimeout(saveSettingsTimer);
+        saveSettingsTimer = null;
+    }
+    const settings = pushSettingsDirect();
+    lastSettingsLocalSaveAt = Date.now();
     db.ref('projectorSettings').set(settings);
-    sendCommand('update_settings', settings);
+    sendCommand('update_settings', settings, true); // already broadcasted once directly above
     syncStateToFirebase();
 
     if (!silent) showToast('Settings saved and applied!');
@@ -3590,6 +4093,8 @@ function applyTextPreset(presetId) {
 
     eventState.activeTextPresetId = preset.id;
     eventState.eventTheme = preset.theme || 'none';
+    // Reset custom color override so Christmas / New Year shimmer theme displays properly
+    useCustomTextColor = false;
     if (eventThemeSelect) eventThemeSelect.value = eventState.eventTheme;
 
     syncEventsUIToState();

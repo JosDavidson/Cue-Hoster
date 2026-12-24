@@ -71,8 +71,8 @@ body {
 ══════════════════════════════════════════════════ */
 .sidebar {
     width: var(--sidebar-w);
-    min-width: 260px;
-    max-width: 480px;
+    min-width: 220px;
+    max-width: 560px;
     flex-shrink: 0;
     background: var(--bg-panel);
     border-right: 1px solid var(--border);
@@ -3106,4 +3106,334 @@ button { font-family: inherit; cursor: pointer; }
 .preview-box--staged.bg-dirty {
     border-color: var(--warning);
     box-shadow: 0 0 18px rgba(245, 158, 11, 0.18), inset 0 0 24px rgba(0, 0, 0, 0.45);
+}
+
+/* ══════════════════════════════════════════════════
+   FOLDER & PAGE COPY / PASTE CLIPBOARD
+══════════════════════════════════════════════════ */
+.clipboard-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 10px;
+    margin: 0;
+    background: rgba(59, 130, 246, 0.12);
+    border-bottom: 1px solid var(--border-accent);
+    flex-shrink: 0;
+}
+.clipboard-info {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    flex: 1;
+    color: var(--accent-hover);
+    font-size: 0.72rem;
+    font-weight: 600;
+}
+.clipboard-info svg { flex-shrink: 0; }
+.clipboard-label {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.clipboard-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+}
+.clipboard-paste-btn {
+    padding: 3px 9px;
+    border-radius: var(--radius-xs);
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    font-size: 0.7rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s;
+}
+.clipboard-paste-btn:hover { background: var(--accent-hover); }
+.clipboard-clear-btn {
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    font-size: 1rem;
+    line-height: 1;
+    padding: 2px 4px;
+    cursor: pointer;
+    border-radius: 4px;
+}
+.clipboard-clear-btn:hover { color: var(--text-main); background: rgba(255, 255, 255, 0.08); }
+
+/* Page item hover copy button */
+.page-item {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+}
+.page-item-text {
+    min-width: 0;
+    flex: 1;
+}
+.page-item-actions {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    opacity: 0;
+    flex-shrink: 0;
+    transition: opacity 0.15s ease;
+}
+.page-item:hover .page-item-actions,
+.page-item.active .page-item-actions {
+    opacity: 1;
+}
+.page-copy-btn {
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid transparent;
+    color: var(--text-muted);
+    border-radius: 5px;
+    padding: 4px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.14s;
+}
+.page-copy-btn:hover {
+    color: var(--accent-hover);
+    border-color: var(--border-accent);
+    background: var(--accent-light);
+}
+
+.folder-paste-btn {
+    color: #34d399 !important;
+}
+.folder-paste-btn:hover {
+    background: var(--live-light) !important;
+}
+
+/* ══════════════════════════════════════════════════
+   RESIZABLE & MOVABLE PANELS (DESKTOP)
+══════════════════════════════════════════════════ */
+.layout-tools-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding-right: 4px;
+    border-right: 1px solid var(--border);
+    margin-right: 2px;
+}
+
+/* Sidebar left ↔ right swap via CSS order (keeps DOM intact!) */
+.app-container .sidebar         { order: 1; }
+.app-container .sidebar-resizer { order: 2; }
+.app-container .main-content    { order: 3; }
+
+.app-container.sidebar-right .main-content    { order: 1; }
+.app-container.sidebar-right .sidebar-resizer { order: 2; }
+.app-container.sidebar-right .sidebar {
+    order: 3;
+    border-right: none;
+    border-left: 1px solid var(--border);
+}
+
+/* Main content vertical portion ordering (Header always top) */
+.main-content .admin-header-bar       { order: 1; }
+.main-content .top-section            { order: 2; }
+.main-content .stage-vertical-resizer { order: 3; }
+.main-content .presentation-section   { order: 4; }
+
+.main-content.stage-bottom .presentation-section   { order: 2; padding-top: 2px; border-top: none; }
+.main-content.stage-bottom .stage-vertical-resizer { order: 3; }
+.main-content.stage-bottom .top-section {
+    order: 4;
+    padding-bottom: 12px;
+}
+
+/* Stage Resize Row: [Left Edge] [Preview | Center Splitter | On Screen] [Right Edge] */
+.stage-resize-row {
+    display: flex;
+    align-items: stretch;
+    justify-content: center;
+    gap: 0;
+    width: 100%;
+    max-width: var(--stage-max-w, 860px);
+    min-width: 360px;
+    position: relative;
+}
+.top-section.stage-expanded .stage-resize-row {
+    max-width: min(100%, var(--stage-max-w, 1100px));
+}
+
+.dual-preview-section {
+    flex: 1;
+    max-width: none !important;
+    min-width: 0;
+    display: flex;
+    align-items: stretch;
+    gap: 0;
+}
+
+.dual-preview-section #previewPanelWrap    { order: 1; flex: var(--preview-left-grow, 1) 1 0; max-width: none; }
+.dual-preview-section .preview-split-resizer { order: 2; }
+.dual-preview-section #livePanelWrap       { order: 3; flex: var(--preview-right-grow, 1) 1 0; max-width: none; }
+
+.dual-preview-section.previews-swapped #livePanelWrap    { order: 1; }
+.dual-preview-section.previews-swapped #previewPanelWrap { order: 3; }
+
+/* Visible & comfortable resize handles */
+.stage-edge-resizer {
+    width: 10px;
+    flex-shrink: 0;
+    cursor: ew-resize;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    user-select: none;
+}
+.stage-edge-resizer::after {
+    content: '';
+    width: 2px;
+    height: 44%;
+    min-height: 36px;
+    border-radius: 99px;
+    background: rgba(148, 163, 184, 0.16);
+    transition: background 0.15s, height 0.15s, width 0.15s;
+}
+.stage-edge-resizer:hover::after,
+.stage-edge-resizer.dragging::after {
+    background: var(--accent);
+    width: 3px;
+    height: 75%;
+}
+
+.preview-split-resizer {
+    width: 16px;
+    flex-shrink: 0;
+    cursor: col-resize;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    user-select: none;
+}
+.preview-split-resizer::after {
+    content: '';
+    width: 2px;
+    height: 50%;
+    min-height: 40px;
+    border-radius: 99px;
+    background: rgba(148, 163, 184, 0.18);
+    transition: background 0.15s, height 0.15s, width 0.15s;
+}
+.preview-split-resizer:hover::after,
+.preview-split-resizer.dragging::after {
+    background: var(--accent);
+    width: 3px;
+    height: 82%;
+}
+
+.stage-vertical-resizer {
+    height: 10px;
+    flex-shrink: 0;
+    cursor: ns-resize;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: -4px 0;
+    user-select: none;
+    position: relative;
+    z-index: 15;
+}
+.stage-vertical-resizer::after {
+    content: '';
+    height: 2px;
+    width: 72px;
+    border-radius: 99px;
+    background: rgba(148, 163, 184, 0.22);
+    transition: background 0.15s, width 0.15s, height 0.15s;
+}
+.stage-vertical-resizer:hover::after,
+.stage-vertical-resizer.dragging::after {
+    background: var(--accent);
+    height: 3px;
+    width: 140px;
+}
+
+body.resizing-col { cursor: col-resize !important; user-select: none !important; }
+body.resizing-row { cursor: ns-resize !important; user-select: none !important; }
+
+/* Panel Drag Grips */
+.panel-drag-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+}
+.panel-drag-grip {
+    background: none;
+    border: none;
+    color: var(--text-dim);
+    font-size: 0.78rem;
+    line-height: 1;
+    letter-spacing: -1px;
+    padding: 2px 3px;
+    border-radius: 4px;
+    cursor: grab;
+    flex-shrink: 0;
+    transition: color 0.14s, background 0.14s;
+    user-select: none;
+}
+.panel-drag-grip:hover {
+    color: var(--accent-hover);
+    background: var(--accent-light);
+}
+.panel-drag-grip:active { cursor: grabbing; }
+.panel-drag-grip--row {
+    padding: 4px 5px;
+}
+
+.drop-target-active {
+    outline: 2px dashed var(--accent) !important;
+    outline-offset: 2px;
+}
+.dragging-panel {
+    opacity: 0.55;
+}
+
+@media (max-width: 768px) {
+    .layout-tools-group,
+    .stage-edge-resizer,
+    .preview-split-resizer,
+    .stage-vertical-resizer,
+    .panel-drag-grip {
+        display: none !important;
+    }
+    .stage-resize-row {
+        max-width: 100% !important;
+        min-width: 0 !important;
+    }
+    .dual-preview-section {
+        flex-direction: column;
+        gap: 12px;
+    }
+    .dual-preview-section #previewPanelWrap,
+    .dual-preview-section #livePanelWrap {
+        flex: none !important;
+        order: initial !important;
+    }
+    .main-content.stage-bottom .presentation-section,
+    .main-content.stage-bottom .top-section {
+        order: initial !important;
+    }
+    .app-container.sidebar-right .main-content,
+    .app-container.sidebar-right .sidebar {
+        order: initial !important;
+    }
 }

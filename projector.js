@@ -63,8 +63,25 @@ let countdownConfig = {
     completeSub: '2027 • தூய யோவான் ஆலயம்'
 };
 
-// Optional BroadcastChannel for same-browser local image/video previews from Admin Portal
+// Optional BroadcastChannel for direct zero-latency sync from same-browser Admin Portal
 if (typeof BroadcastChannel !== 'undefined') {
+    const liveSyncChannel = new BroadcastChannel('cue_live_sync');
+    liveSyncChannel.onmessage = (event) => {
+        const msg = event.data;
+        if (!msg || !msg.action) return;
+        if (msg.action === 'show_slide') {
+            showSlide(msg.content, msg.reference || '');
+        } else if (msg.action === 'clear_slide') {
+            clearSlide();
+        } else if (msg.action === 'change_font_size') {
+            slideTextEl.style.fontSize = msg.size;
+        } else if (msg.action === 'update_settings') {
+            applySettings(msg.settings || msg);
+        } else if (msg.action === 'trigger_fx') {
+            triggerEventFX(msg.fx || 'fireworks');
+        }
+    };
+
     const localMediaChannel = new BroadcastChannel('cue_local_media');
     localMediaChannel.onmessage = (event) => {
         const msg = event.data;
@@ -313,13 +330,36 @@ function applySettings(settings) {
     if (settings.textColor) {
         slideTextEl.style.background = 'none';
         slideTextEl.style.webkitBackgroundClip = 'initial';
+        slideTextEl.style.backgroundClip = 'initial';
         slideTextEl.style.color = settings.textColor;
 
         const mainTitle = document.getElementById('defMainTxt');
-        if (mainTitle && (!settings.eventTheme || settings.eventTheme === 'none' || settings.eventTheme === 'special')) {
-            mainTitle.style.background = 'none';
-            mainTitle.style.webkitBackgroundClip = 'initial';
-            mainTitle.style.color = settings.textColor;
+        const sub1 = document.getElementById('defSub1Txt');
+        const sub2 = document.getElementById('defSub2Txt');
+        const forceCustom = Boolean(settings.useCustomTextColor);
+
+        if (mainTitle) {
+            if (forceCustom || !settings.eventTheme || settings.eventTheme === 'none' || settings.eventTheme === 'special') {
+                mainTitle.style.setProperty('--custom-text-color', settings.textColor);
+                mainTitle.classList.add('has-custom-color');
+                mainTitle.style.background = 'none';
+                mainTitle.style.webkitBackgroundClip = 'initial';
+                mainTitle.style.backgroundClip = 'initial';
+                mainTitle.style.color = settings.textColor;
+            } else {
+                mainTitle.classList.remove('has-custom-color');
+                mainTitle.style.background = '';
+                mainTitle.style.webkitBackgroundClip = '';
+                mainTitle.style.backgroundClip = '';
+                mainTitle.style.color = '';
+            }
+        }
+        if (forceCustom) {
+            if (sub1) sub1.style.color = settings.textColor;
+            if (sub2) sub2.style.color = settings.textColor;
+        } else {
+            if (sub1) sub1.style.color = '';
+            if (sub2) sub2.style.color = '';
         }
     }
 
@@ -352,11 +392,13 @@ function applySettings(settings) {
         activeEventTheme = settings.eventTheme || 'none';
         if (defaultOverlayEl) {
             defaultOverlayEl.setAttribute('data-event-theme', activeEventTheme);
-            if (activeEventTheme === 'christmas' || activeEventTheme === 'newyear') {
+            if ((activeEventTheme === 'christmas' || activeEventTheme === 'newyear') && !settings.useCustomTextColor) {
                 const mainTitle = document.getElementById('defMainTxt');
                 if (mainTitle) {
+                    mainTitle.classList.remove('has-custom-color');
                     mainTitle.style.background = '';
                     mainTitle.style.webkitBackgroundClip = '';
+                    mainTitle.style.backgroundClip = '';
                     mainTitle.style.color = '';
                 }
             }

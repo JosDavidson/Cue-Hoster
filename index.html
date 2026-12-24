@@ -78,6 +78,21 @@
                     </button>
                 </div>
 
+                <!-- Copy / Paste Clipboard Bar (visible when a folder or page is copied) -->
+                <div id="libraryClipboardBar" class="clipboard-bar hidden">
+                    <div class="clipboard-info">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                            <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path>
+                            <rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect>
+                        </svg>
+                        <span id="clipboardLabel" class="clipboard-label">Copied item</span>
+                    </div>
+                    <div class="clipboard-actions">
+                        <button type="button" id="pasteRootBtn" class="clipboard-paste-btn" title="Paste copied item at top level">Paste</button>
+                        <button type="button" id="clearClipboardBtn" class="clipboard-clear-btn" title="Clear clipboard" aria-label="Clear clipboard">&times;</button>
+                    </div>
+                </div>
+
                 <div class="page-list-container">
                     <ul id="pageList" class="page-list">
                         <!-- Pages populated by JS -->
@@ -264,7 +279,7 @@
         <div class="sidebar-resizer" id="sidebarResizer" title="Drag to resize sidebar" aria-hidden="true"></div>
 
         <!-- ═══════════════ MAIN CONTENT ═══════════════ -->
-        <section class="main-content">
+        <section class="main-content" id="mainContent">
 
             <!-- Admin Header Bar -->
             <header class="admin-header-bar">
@@ -282,6 +297,34 @@
                     </button>
                 </div>
                 <div class="admin-header-right">
+                    <!-- Panel Layout Quick Controls -->
+                    <div class="layout-tools-group" id="layoutToolsGroup" title="Arrange &amp; resize panels">
+                        <button type="button" id="swapSidebarSideBtn" class="header-icon-btn"
+                            title="Move Sidebar left ↔ right" aria-label="Move Sidebar left or right">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+                                <line x1="9" y1="3" x2="9" y2="21"></line>
+                                <polyline points="14 9 17 12 14 15"></polyline>
+                            </svg>
+                        </button>
+                        <button type="button" id="swapStageOrderBtn" class="header-icon-btn"
+                            title="Move Preview Stage top ↔ bottom" aria-label="Move Preview Stage top or bottom">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+                                <line x1="3" y1="12" x2="21" y2="12"></line>
+                                <polyline points="9 8 12 5 15 8"></polyline>
+                                <polyline points="9 16 12 19 15 16"></polyline>
+                            </svg>
+                        </button>
+                        <button type="button" id="resetLayoutBtn" class="header-icon-btn hidden"
+                            title="Reset all panel sizes &amp; positions" aria-label="Reset panel layout">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <polyline points="1 4 1 10 7 10"></polyline>
+                                <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+                            </svg>
+                        </button>
+                    </div>
+
                     <!-- Quick Background Indicator Button -->
                     <button id="quickBgBtn" class="header-chip-btn" title="Background image, video &amp; color settings">
                         <span class="bg-indicator-dot" id="quickBgDot"></span>
@@ -346,68 +389,82 @@
 
             <!-- Top Section: Docked Preview Panels & Controls -->
             <div class="top-section" id="topSection">
-                <!-- Dual Preview Panels -->
-                <div class="dual-preview-section">
-                    <!-- Preview / Staged Panel -->
-                    <div class="preview-panel-wrap">
-                        <div class="preview-meta-row">
-                            <span class="preview-badge preview-badge--staged">
-                                <span class="badge-dot"></span>Preview
-                            </span>
-                            <span id="stagedRefLabel" class="preview-ref-meta"></span>
-                        </div>
-                        <div class="preview-box preview-box--staged" id="stagedPreviewBox">
-                            <img id="stagedBgImg" class="preview-bg-media hidden" alt="">
-                            <video id="stagedBgVideo" class="preview-bg-media hidden" muted loop playsinline
-                                autoplay></video>
-                            <div id="stagedBgDim" class="preview-bg-dim"></div>
-                            <div class="preview-inner">
-                                <div id="stagedPreviewContent" class="preview-content">
-                                    <em>Click a slide below to preview</em>
-                                </div>
-                                <div id="stagedPreviewRef" class="preview-verse-ref hidden"></div>
+                <!-- Dual Preview Panels with Left/Center/Right Resize Lines & Drag-to-Move Grips -->
+                <div class="stage-resize-row" id="stageResizeRow">
+                    <div class="stage-edge-resizer" id="stageEdgeLeftResizer" title="Drag left edge to resize preview panels" aria-hidden="true"></div>
+                    <div class="dual-preview-section" id="dualPreviewSection">
+                        <!-- Preview / Staged Panel -->
+                        <div class="preview-panel-wrap" id="previewPanelWrap">
+                            <div class="preview-meta-row">
+                                <span class="panel-drag-group">
+                                    <button type="button" class="panel-drag-grip" id="previewDragGrip" data-drag-panel="preview" title="Drag to swap Preview ↔ On Screen" aria-label="Move Preview panel">⋮⋮</button>
+                                    <span class="preview-badge preview-badge--staged">
+                                        <span class="badge-dot"></span>Preview
+                                    </span>
+                                </span>
+                                <span id="stagedRefLabel" class="preview-ref-meta"></span>
                             </div>
+                            <div class="preview-box preview-box--staged" id="stagedPreviewBox">
+                                <img id="stagedBgImg" class="preview-bg-media hidden" alt="">
+                                <video id="stagedBgVideo" class="preview-bg-media hidden" muted loop playsinline
+                                    autoplay></video>
+                                <div id="stagedBgDim" class="preview-bg-dim"></div>
+                                <div class="preview-inner">
+                                    <div id="stagedPreviewContent" class="preview-content">
+                                        <em>Click a slide below to preview</em>
+                                    </div>
+                                    <div id="stagedPreviewRef" class="preview-verse-ref hidden"></div>
+                                </div>
+                            </div>
+                            <button id="goLiveBtn" class="panel-action-btn panel-action-btn--live">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
+                                    <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                                </svg>
+                                Go Live
+                            </button>
                         </div>
-                        <button id="goLiveBtn" class="panel-action-btn panel-action-btn--live">
-                            <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
-                                <polygon points="5 3 19 12 5 21 5 3"></polygon>
-                            </svg>
-                            Go Live
-                        </button>
-                    </div>
 
-                    <!-- On Screen / Live Panel -->
-                    <div class="preview-panel-wrap">
-                        <div class="preview-meta-row">
-                            <span class="preview-badge preview-badge--idle" id="liveBadge">
-                                <span class="badge-dot"></span><span id="liveBadgeText">On Screen</span>
-                            </span>
-                            <span id="liveRefLabel" class="preview-ref-meta"></span>
-                        </div>
-                        <div class="preview-box preview-box--live" id="livePreviewBox">
-                            <img id="liveBgImg" class="preview-bg-media hidden" alt="">
-                            <video id="liveBgVideo" class="preview-bg-media hidden" muted loop playsinline
-                                autoplay></video>
-                            <div id="liveBgDim" class="preview-bg-dim"></div>
-                            <div class="preview-inner">
-                                <div id="livePreviewContent" class="preview-content">
-                                    <em>Default Screen</em>
-                                </div>
-                                <div id="livePreviewRef" class="preview-verse-ref hidden"></div>
+                        <!-- Center Splitter between Preview & On Screen -->
+                        <div class="preview-split-resizer" id="previewSplitResizer" title="Drag to resize Preview vs On Screen" aria-hidden="true"></div>
+
+                        <!-- On Screen / Live Panel -->
+                        <div class="preview-panel-wrap" id="livePanelWrap">
+                            <div class="preview-meta-row">
+                                <span class="panel-drag-group">
+                                    <button type="button" class="panel-drag-grip" id="liveDragGrip" data-drag-panel="live" title="Drag to swap On Screen ↔ Preview" aria-label="Move On Screen panel">⋮⋮</button>
+                                    <span class="preview-badge preview-badge--idle" id="liveBadge">
+                                        <span class="badge-dot"></span><span id="liveBadgeText">On Screen</span>
+                                    </span>
+                                </span>
+                                <span id="liveRefLabel" class="preview-ref-meta"></span>
                             </div>
+                            <div class="preview-box preview-box--live" id="livePreviewBox">
+                                <img id="liveBgImg" class="preview-bg-media hidden" alt="">
+                                <video id="liveBgVideo" class="preview-bg-media hidden" muted loop playsinline
+                                    autoplay></video>
+                                <div id="liveBgDim" class="preview-bg-dim"></div>
+                                <div class="preview-inner">
+                                    <div id="livePreviewContent" class="preview-content">
+                                        <em>Default Screen</em>
+                                    </div>
+                                    <div id="livePreviewRef" class="preview-verse-ref hidden"></div>
+                                </div>
+                            </div>
+                            <button id="clearProjectorBtn2" class="panel-action-btn panel-action-btn--clear">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="2.2">
+                                    <rect x="4" y="4" width="16" height="16" rx="2"></rect>
+                                </svg>
+                                Clear Screen
+                            </button>
                         </div>
-                        <button id="clearProjectorBtn2" class="panel-action-btn panel-action-btn--clear">
-                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                stroke-width="2.2">
-                                <rect x="4" y="4" width="16" height="16" rx="2"></rect>
-                            </svg>
-                            Clear Screen
-                        </button>
                     </div>
+                    <div class="stage-edge-resizer" id="stageEdgeRightResizer" title="Drag right edge to resize preview panels" aria-hidden="true"></div>
                 </div>
 
-                <!-- Controls Row: Font | Slide Nav | Text Align | Stage Size -->
+                <!-- Controls Row: Font | Slide Nav | Text Align | Stage Size | Move Stage -->
                 <div class="controls-row">
+                    <button type="button" class="panel-drag-grip panel-drag-grip--row" id="stageDragGrip" data-drag-panel="stage" title="Drag to move Preview Stage above or below Slides" aria-label="Move Preview Stage">⋮⋮</button>
                     <div class="control-chip" title="Projector Font Size">
                         <button id="decreaseFontBtn" class="chip-btn" aria-label="Decrease font size">−</button>
                         <span id="currentFontSizeDisplay" class="chip-value">5.0vw</span>
@@ -473,10 +530,14 @@
                 </div>
             </div>
 
+            <!-- Horizontal Resizer between Preview Stage and Slide List -->
+            <div class="stage-vertical-resizer" id="stageVerticalResizer" title="Drag up/down to resize Preview Stage vs Slide List" aria-hidden="true"></div>
+
             <!-- Bottom Section: Independently Scrollable Presentation Slide List -->
-            <div class="presentation-section">
+            <div class="presentation-section" id="presentationSection">
                 <div class="presentation-header">
                     <div class="presentation-title-wrap">
+                        <button type="button" class="panel-drag-grip" id="slidesDragGrip" data-drag-panel="slides" title="Drag to move Slide List above or below Preview Stage" aria-label="Move Slide List">⋮⋮</button>
                         <button id="backToSidebarBtn" class="back-sidebar-btn" title="Back to Page List"
                             aria-label="Back to Page List">
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -499,6 +560,12 @@
                                 <polyline points="7 3 7 8 15 8"></polyline>
                             </svg>
                             Save to Library
+                        </button>
+                        <button id="copyPageBtn" class="action-icon-btn" title="Copy Page" aria-label="Copy Page">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                            </svg>
                         </button>
                         <button id="editPageBtn" class="action-icon-btn" title="Edit Page" aria-label="Edit Page">
                             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
