@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Cue - Seamless control</title>
     <link href="https://fonts.googleapis.com/css2?family=Mukta+Malar:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="projector-style.css">
+    <link rel="stylesheet" href="projector-style.css?v=3">
 </head>
 <body>
     <div class="background-display">
@@ -18,8 +18,14 @@
     </div>
     
     <div id="presentationArea" class="presentation-area">
-        <div id="slideText" class="slide-text"></div>
-        <div id="slideReference" class="slide-reference hidden"></div>
+        <div class="slide-layer" id="slideLayerA">
+            <div class="slide-text"></div>
+            <div class="slide-reference hidden"></div>
+        </div>
+        <div class="slide-layer" id="slideLayerB">
+            <div class="slide-text"></div>
+            <div class="slide-reference hidden"></div>
+        </div>
     </div>
 
     <!-- Corner Countdown Timer (shown while slides continue) -->
@@ -80,6 +86,6 @@
     <script src="https://www.gstatic.com/firebasejs/12.12.1/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/12.12.1/firebase-database-compat.js"></script>
     
-    <script src="projector.js"></script>
+    <script src="projector.js?v=3"></script>
 </body>
 </html>

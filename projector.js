@@ -12,8 +12,152 @@ const firebaseConfig = {
 firebase.initializeApp(firebaseConfig);
 const db = firebase.database();
 
-const slideTextEl       = document.getElementById('slideText');
-const slideReferenceEl  = document.getElementById('slideReference');
+const slideLayers = [
+    document.getElementById('slideLayerA'),
+    document.getElementById('slideLayerB')
+].filter(Boolean);
+const layerTexts = slideLayers.map(l => l.querySelector('.slide-text'));
+const layerRefs  = slideLayers.map(l => l.querySelector('.slide-reference'));
+const layerAnims = [null, null];
+let activeLayerIdx = 0;
+
+const slideStyleState = {
+    fontSize: '',
+    textAlign: '',
+    textColor: ''
+};
+
+function applyStyleToAllLayers() {
+    layerTexts.forEach(el => {
+        if (!el) return;
+        if (slideStyleState.fontSize) el.style.fontSize = slideStyleState.fontSize;
+        if (slideStyleState.textAlign) el.style.textAlign = slideStyleState.textAlign;
+        if (slideStyleState.textColor) {
+            el.style.background = 'none';
+            el.style.webkitBackgroundClip = 'initial';
+            el.style.backgroundClip = 'initial';
+            el.style.color = slideStyleState.textColor;
+        }
+    });
+}
+
+function getEntranceSpec(animName) {
+    switch (animName) {
+        case 'slide-up':
+            return {
+                keyframes: [
+                    { opacity: 0, transform: 'translateY(44px)' },
+                    { opacity: 1, transform: 'translateY(0)' }
+                ],
+                options: { duration: 540, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }
+            };
+        case 'slide-left':
+            return {
+                keyframes: [
+                    { opacity: 0, transform: 'translateX(68px)' },
+                    { opacity: 1, transform: 'translateX(0)' }
+                ],
+                options: { duration: 540, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }
+            };
+        case 'zoom-in':
+            return {
+                keyframes: [
+                    { opacity: 0, transform: 'scale(0.86)' },
+                    { opacity: 1, transform: 'scale(1)' }
+                ],
+                options: { duration: 540, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }
+            };
+        case 'blur-reveal':
+            return {
+                keyframes: [
+                    { opacity: 0, filter: 'blur(16px)', transform: 'scale(1.04)' },
+                    { opacity: 1, filter: 'blur(0px)', transform: 'scale(1)' }
+                ],
+                options: { duration: 680, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }
+            };
+        case 'fade':
+        default:
+            return {
+                keyframes: [
+                    { opacity: 0 },
+                    { opacity: 1 }
+                ],
+                options: { duration: 480, easing: 'cubic-bezier(0.25, 0.1, 0.25, 1)', fill: 'forwards' }
+            };
+    }
+}
+
+function animateLayerIn(layerIdx, animName) {
+    const layer = slideLayers[layerIdx];
+    if (!layer) return;
+    if (layerAnims[layerIdx]) {
+        try { layerAnims[layerIdx].cancel(); } catch (_) { /* ignore */ }
+        layerAnims[layerIdx] = null;
+    }
+    const spec = getEntranceSpec(animName);
+    layer.style.opacity = '0';
+    layer.style.transform = 'none';
+    layer.style.filter = 'none';
+    const anim = layer.animate(spec.keyframes, spec.options);
+    layerAnims[layerIdx] = anim;
+    anim.onfinish = () => {
+        if (layerAnims[layerIdx] !== anim) return;
+        layer.style.opacity = '1';
+        layer.style.transform = 'none';
+        layer.style.filter = 'none';
+    };
+}
+
+function animateLayerOut(layerIdx, clearTextWhenDone = true, onDone = null) {
+    const layer = slideLayers[layerIdx];
+    if (!layer) {
+        if (onDone) onDone();
+        return;
+    }
+    const computedOpacity = parseFloat(getComputedStyle(layer).opacity || '0');
+    if (layerAnims[layerIdx]) {
+        try { layerAnims[layerIdx].cancel(); } catch (_) { /* ignore */ }
+        layerAnims[layerIdx] = null;
+    }
+    if (computedOpacity <= 0.02) {
+        layer.style.opacity = '0';
+        layer.style.transform = 'none';
+        layer.style.filter = 'none';
+        if (clearTextWhenDone) {
+            if (layerTexts[layerIdx]) layerTexts[layerIdx].textContent = '';
+            if (layerRefs[layerIdx]) {
+                layerRefs[layerIdx].textContent = '';
+                layerRefs[layerIdx].classList.add('hidden');
+            }
+        }
+        if (onDone) onDone();
+        return;
+    }
+
+    layer.style.opacity = String(computedOpacity);
+    const anim = layer.animate(
+        [
+            { opacity: computedOpacity },
+            { opacity: 0 }
+        ],
+        { duration: 340, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', fill: 'forwards' }
+    );
+    layerAnims[layerIdx] = anim;
+    anim.onfinish = () => {
+        if (layerAnims[layerIdx] !== anim) return; // superseded by newer transition
+        layer.style.opacity = '0';
+        layer.style.transform = 'none';
+        layer.style.filter = 'none';
+        if (clearTextWhenDone) {
+            if (layerTexts[layerIdx]) layerTexts[layerIdx].textContent = '';
+            if (layerRefs[layerIdx]) {
+                layerRefs[layerIdx].textContent = '';
+                layerRefs[layerIdx].classList.add('hidden');
+            }
+        }
+        if (onDone) onDone();
+    };
+}
 const defaultOverlayEl  = document.getElementById('defaultOverlay');
 const bgImageEl         = document.getElementById('bgImage');
 const bgVideoEl         = document.getElementById('bgVideo');
@@ -41,8 +185,6 @@ const cdFsCelebration     = document.getElementById('cdFsCelebration');
 const cdCelebrateTitle    = document.getElementById('cdCelebrateTitle');
 const cdCelebrateSub      = document.getElementById('cdCelebrateSub');
 
-let showTimeoutId = null;
-let clearTimeoutId = null;
 let currentMotionType = null;
 let activeLocalMedia = null;
 let activeEventTheme = 'none';
@@ -65,7 +207,6 @@ let countdownConfig = {
 
 const seenCommandKeys = new Set();
 const seenCommandQueue = [];
-let showRafId = null;
 let currentDisplayedContent = '';
 let currentDisplayedReference = '';
 
@@ -96,7 +237,8 @@ function handleCommand(data) {
     } else if (data.action === 'clear_slide') {
         clearSlide();
     } else if (data.action === 'change_font_size') {
-        slideTextEl.style.fontSize = data.size;
+        slideStyleState.fontSize = data.size;
+        applyStyleToAllLayers();
     } else if (data.action === 'update_settings') {
         applySettings(data.settings || data);
     } else if (data.action === 'trigger_fx') {
@@ -170,109 +312,70 @@ function replayDefaultScreenEntrance() {
     defaultOverlayEl.classList.add('fx-entering');
 }
 
-function mountSlideWithAnimation(content, reference) {
-    currentDisplayedContent = content || '';
-    currentDisplayedReference = reference || '';
-
-    if (showRafId !== null) {
-        cancelAnimationFrame(showRafId);
-        showRafId = null;
-    }
-
-    slideTextEl.classList.remove('show');
-    slideTextEl.textContent = currentDisplayedContent;
-    slideTextEl.className = 'slide-text ' + (activeTextAnimation || 'fade');
-    void slideTextEl.offsetWidth; // cleanly trigger keyframe entrance once
-
-    showRafId = requestAnimationFrame(() => {
-        showRafId = null;
-        slideTextEl.classList.add('show');
-    });
-
-    if (slideReferenceEl) {
-        if (currentDisplayedReference) {
-            slideReferenceEl.textContent = currentDisplayedReference;
-            slideReferenceEl.classList.remove('hidden');
-            requestAnimationFrame(() => slideReferenceEl.classList.add('show'));
-        } else {
-            slideReferenceEl.textContent = '';
-            slideReferenceEl.classList.remove('show');
-            slideReferenceEl.classList.add('hidden');
-        }
-    }
-}
-
 function showSlide(content, reference = '') {
     const nextContent = content || '';
     const nextRef = reference || '';
 
-    // Skip redundant replay if this exact slide & reference are already visible
-    if (isSlideShowing && nextContent === currentDisplayedContent && nextRef === currentDisplayedReference && slideTextEl.classList.contains('show')) {
+    // Skip redundant replay if this exact slide & reference are already live on screen
+    if (isSlideShowing && nextContent === currentDisplayedContent && nextRef === currentDisplayedReference) {
         return;
     }
 
-    const wasVisible = isSlideShowing && slideTextEl.classList.contains('show') && Boolean(currentDisplayedContent);
+    const prevIdx = activeLayerIdx;
+    const nextIdx = (prevIdx + 1) % slideLayers.length;
+    const wasShowing = isSlideShowing;
+
     isSlideShowing = true;
+    currentDisplayedContent = nextContent;
+    currentDisplayedReference = nextRef;
     syncDefaultOverlayVisibility();
 
-    if (clearTimeoutId) {
-        clearTimeout(clearTimeoutId);
-        clearTimeoutId = null;
+    // Populate incoming layer first
+    const inText = layerTexts[nextIdx];
+    const inRef = layerRefs[nextIdx];
+    if (inText) {
+        inText.textContent = nextContent;
     }
-    if (showTimeoutId) {
-        clearTimeout(showTimeoutId);
-        showTimeoutId = null;
+    if (inRef) {
+        if (nextRef) {
+            inRef.textContent = nextRef;
+            inRef.classList.remove('hidden');
+        } else {
+            inRef.textContent = '';
+            inRef.classList.add('hidden');
+        }
     }
+    applyStyleToAllLayers();
 
-    if (!wasVisible) {
-        // Empty screen -> slide: appear immediately with smooth entrance animation!
-        mountSlideWithAnimation(nextContent, nextRef);
-    } else {
-        // Slide A -> Slide B: fast clean fade out (180ms), swap text, then smooth entrance animation
-        slideTextEl.classList.remove('show');
-        if (slideReferenceEl) slideReferenceEl.classList.remove('show');
-
-        showTimeoutId = setTimeout(() => {
-            mountSlideWithAnimation(nextContent, nextRef);
-            showTimeoutId = null;
-        }, 190);
+    // Smooth true crossfade: fade OUT previous layer simultaneously while incoming layer enters!
+    if (wasShowing) {
+        animateLayerOut(prevIdx, true);
     }
+    activeLayerIdx = nextIdx;
+    animateLayerIn(nextIdx, activeTextAnimation || 'fade');
 
     renderCountdownUI();
 }
 
 function clearSlide() {
+    if (!isSlideShowing) {
+        renderCountdownUI();
+        return;
+    }
     isSlideShowing = false;
     currentDisplayedContent = '';
     currentDisplayedReference = '';
-    if (showRafId !== null) {
-        cancelAnimationFrame(showRafId);
-        showRafId = null;
-    }
-    if (showTimeoutId) {
-        clearTimeout(showTimeoutId);
-        showTimeoutId = null;
-    }
-    if (clearTimeoutId) {
-        clearTimeout(clearTimeoutId);
-        clearTimeoutId = null;
-    }
 
-    slideTextEl.classList.remove('show');
-    if (slideReferenceEl) slideReferenceEl.classList.remove('show');
-
-    clearTimeoutId = setTimeout(() => {
-        slideTextEl.textContent = '';
-        if (slideReferenceEl) {
-            slideReferenceEl.textContent = '';
-            slideReferenceEl.classList.add('hidden');
-        }
+    const outIdx = activeLayerIdx;
+    const otherIdx = (outIdx + 1) % slideLayers.length;
+    animateLayerOut(otherIdx, true);
+    animateLayerOut(outIdx, true, () => {
+        if (isSlideShowing) return;
         syncDefaultOverlayVisibility();
         if (!hideDefaultText && !(countdownConfig.enabled && countdownConfig.mode === 'fullscreen') && activeEventTheme !== 'none') {
             replayDefaultScreenEntrance();
         }
-        clearTimeoutId = null;
-    }, 220);
+    });
 
     renderCountdownUI();
 }
@@ -373,18 +476,15 @@ function applySettings(settings) {
     }
 
     if (settings.fontSize) {
-        slideTextEl.style.fontSize = settings.fontSize;
+        slideStyleState.fontSize = settings.fontSize;
     }
 
     if (settings.textAlign) {
-        slideTextEl.style.textAlign = settings.textAlign;
+        slideStyleState.textAlign = settings.textAlign;
     }
 
     if (settings.textColor) {
-        slideTextEl.style.background = 'none';
-        slideTextEl.style.webkitBackgroundClip = 'initial';
-        slideTextEl.style.backgroundClip = 'initial';
-        slideTextEl.style.color = settings.textColor;
+        slideStyleState.textColor = settings.textColor;
 
         const mainTitle = document.getElementById('defMainTxt');
         const sub1 = document.getElementById('defSub1Txt');
@@ -416,6 +516,8 @@ function applySettings(settings) {
         }
     }
 
+    applyStyleToAllLayers();
+
     if (document.getElementById('defSub1Txt')) document.getElementById('defSub1Txt').textContent = settings.defSub1 || '';
     if (document.getElementById('defSub2Txt')) document.getElementById('defSub2Txt').textContent = settings.defSub2 || '';
     if (document.getElementById('defMainTxt')) document.getElementById('defMainTxt').textContent = settings.defMain || '';
@@ -423,11 +525,9 @@ function applySettings(settings) {
 
     if (settings.textAnimation && settings.textAnimation !== activeTextAnimation) {
         activeTextAnimation = settings.textAnimation;
-        const isShowing = slideTextEl.classList.contains('show');
-        slideTextEl.className = 'slide-text ' + activeTextAnimation;
-        if (isShowing) {
-            void slideTextEl.offsetWidth; // replay newly picked animation immediately
-            requestAnimationFrame(() => slideTextEl.classList.add('show'));
+        // Preview the newly selected animation smoothly right on the active slide if showing
+        if (isSlideShowing && currentDisplayedContent) {
+            animateLayerIn(activeLayerIdx, activeTextAnimation);
         }
     }
 

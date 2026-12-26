@@ -1311,6 +1311,7 @@ body.resizing-sidebar { cursor: col-resize; user-select: none; }
     gap: 12px;
     align-items: flex-start;
     position: relative;
+    user-select: none;
     transition: border-color 0.16s, background 0.16s, transform 0.16s, box-shadow 0.16s;
 }
 .slide-block:hover {
