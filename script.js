@@ -43,8 +43,11 @@ function setSyncStatus(text, ok = true) {
     }
 }
 
+let lastSentCommandTs = 0;
 function sendCommand(action, payload = {}, skipLocalBroadcast = false) {
-    const packet = { action, ...payload, timestamp: Date.now() };
+    const ts = Math.max(Date.now(), lastSentCommandTs + 1);
+    lastSentCommandTs = ts;
+    const packet = { action, ...payload, timestamp: ts };
     // 1. Direct instant path to same-browser projector (<1ms)
     if (!skipLocalBroadcast) broadcastLiveSync(packet);
     // 2. Backend Firebase sync for remote phones/tablets/second PCs
@@ -3263,10 +3266,15 @@ function gatherSettings() {
     };
 }
 
+let lastSettingsBroadcastTs = 0;
+
 function pushSettingsDirect() {
     const settings = gatherSettings();
+    const ts = Math.max(Date.now(), lastSentCommandTs + 1);
+    lastSentCommandTs = ts;
+    lastSettingsBroadcastTs = ts;
     localStorage.setItem('church_projector_settings', JSON.stringify(settings));
-    broadcastLiveSync({ action: 'update_settings', settings, timestamp: Date.now() });
+    broadcastLiveSync({ action: 'update_settings', settings, timestamp: ts });
     return settings;
 }
 
@@ -3286,7 +3294,14 @@ function saveSettings(silent = false) {
     const settings = pushSettingsDirect();
     lastSettingsLocalSaveAt = Date.now();
     db.ref('projectorSettings').set(settings);
-    sendCommand('update_settings', settings, true); // already broadcasted once directly above
+    db.ref('projectorCommand').set({
+        action: 'update_settings',
+        ...settings,
+        timestamp: lastSettingsBroadcastTs
+    }).then(() => setSyncStatus('Synced', true)).catch(error => {
+        console.error("Firebase update failed:", error);
+        setSyncStatus('Offline', false);
+    });
     syncStateToFirebase();
 
     if (!silent) showToast('Settings saved and applied!');

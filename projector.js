@@ -63,24 +63,54 @@ let countdownConfig = {
     completeSub: '2027 • தூய யோவான் ஆலயம்'
 };
 
+const seenCommandKeys = new Set();
+const seenCommandQueue = [];
+let showRafId = null;
+let currentDisplayedContent = '';
+let currentDisplayedReference = '';
+
+function markCommandSeen(key) {
+    if (seenCommandKeys.has(key)) return false;
+    seenCommandKeys.add(key);
+    seenCommandQueue.push(key);
+    if (seenCommandQueue.length > 30) {
+        const oldest = seenCommandQueue.shift();
+        seenCommandKeys.delete(oldest);
+    }
+    return true;
+}
+
+function handleCommand(data) {
+    if (!data || !data.action) return;
+
+    // Deduplicate identical commands arriving via BOTH BroadcastChannel (0ms) and Firebase echo (~300ms)
+    // Uses exact action:timestamp key so commands from other devices with clock skew still execute!
+    const ts = Number(data.timestamp || 0);
+    if (ts > 0) {
+        const key = `${data.action}:${ts}`;
+        if (!markCommandSeen(key)) return;
+    }
+
+    if (data.action === 'show_slide') {
+        showSlide(data.content, data.reference || '');
+    } else if (data.action === 'clear_slide') {
+        clearSlide();
+    } else if (data.action === 'change_font_size') {
+        slideTextEl.style.fontSize = data.size;
+    } else if (data.action === 'update_settings') {
+        applySettings(data.settings || data);
+    } else if (data.action === 'trigger_fx') {
+        // Ignore stale FX commands when reloading projector later
+        if (!ts || Date.now() - ts < 5000) {
+            triggerEventFX(data.fx || 'fireworks');
+        }
+    }
+}
+
 // Optional BroadcastChannel for direct zero-latency sync from same-browser Admin Portal
 if (typeof BroadcastChannel !== 'undefined') {
     const liveSyncChannel = new BroadcastChannel('cue_live_sync');
-    liveSyncChannel.onmessage = (event) => {
-        const msg = event.data;
-        if (!msg || !msg.action) return;
-        if (msg.action === 'show_slide') {
-            showSlide(msg.content, msg.reference || '');
-        } else if (msg.action === 'clear_slide') {
-            clearSlide();
-        } else if (msg.action === 'change_font_size') {
-            slideTextEl.style.fontSize = msg.size;
-        } else if (msg.action === 'update_settings') {
-            applySettings(msg.settings || msg);
-        } else if (msg.action === 'trigger_fx') {
-            triggerEventFX(msg.fx || 'fireworks');
-        }
-    };
+    liveSyncChannel.onmessage = (event) => handleCommand(event.data);
 
     const localMediaChannel = new BroadcastChannel('cue_local_media');
     localMediaChannel.onmessage = (event) => {
@@ -114,25 +144,9 @@ if (typeof BroadcastChannel !== 'undefined') {
     };
 }
 
-// Listen to Firebase database commands
+// Listen to Firebase database commands (deduplicated against BroadcastChannel in handleCommand)
 db.ref('projectorCommand').on('value', (snapshot) => {
-    const data = snapshot.val();
-    if (!data) return;
-
-    if (data.action === 'show_slide') {
-        showSlide(data.content, data.reference || '');
-    } else if (data.action === 'clear_slide') {
-        clearSlide();
-    } else if (data.action === 'change_font_size') {
-        slideTextEl.style.fontSize = data.size;
-    } else if (data.action === 'update_settings') {
-        applySettings(data);
-    } else if (data.action === 'trigger_fx') {
-        // Ignore stale FX commands when reloading projector later
-        if (!data.timestamp || Date.now() - data.timestamp < 5000) {
-            triggerEventFX(data.fx || 'fireworks');
-        }
-    }
+    handleCommand(snapshot.val());
 });
 
 // Listen to persistent settings changes
@@ -156,7 +170,48 @@ function replayDefaultScreenEntrance() {
     defaultOverlayEl.classList.add('fx-entering');
 }
 
+function mountSlideWithAnimation(content, reference) {
+    currentDisplayedContent = content || '';
+    currentDisplayedReference = reference || '';
+
+    if (showRafId !== null) {
+        cancelAnimationFrame(showRafId);
+        showRafId = null;
+    }
+
+    slideTextEl.classList.remove('show');
+    slideTextEl.textContent = currentDisplayedContent;
+    slideTextEl.className = 'slide-text ' + (activeTextAnimation || 'fade');
+    void slideTextEl.offsetWidth; // cleanly trigger keyframe entrance once
+
+    showRafId = requestAnimationFrame(() => {
+        showRafId = null;
+        slideTextEl.classList.add('show');
+    });
+
+    if (slideReferenceEl) {
+        if (currentDisplayedReference) {
+            slideReferenceEl.textContent = currentDisplayedReference;
+            slideReferenceEl.classList.remove('hidden');
+            requestAnimationFrame(() => slideReferenceEl.classList.add('show'));
+        } else {
+            slideReferenceEl.textContent = '';
+            slideReferenceEl.classList.remove('show');
+            slideReferenceEl.classList.add('hidden');
+        }
+    }
+}
+
 function showSlide(content, reference = '') {
+    const nextContent = content || '';
+    const nextRef = reference || '';
+
+    // Skip redundant replay if this exact slide & reference are already visible
+    if (isSlideShowing && nextContent === currentDisplayedContent && nextRef === currentDisplayedReference && slideTextEl.classList.contains('show')) {
+        return;
+    }
+
+    const wasVisible = isSlideShowing && slideTextEl.classList.contains('show') && Boolean(currentDisplayedContent);
     isSlideShowing = true;
     syncDefaultOverlayVisibility();
 
@@ -169,33 +224,31 @@ function showSlide(content, reference = '') {
         showTimeoutId = null;
     }
 
-    slideTextEl.classList.remove('show');
-    if (slideReferenceEl) slideReferenceEl.classList.remove('show');
+    if (!wasVisible) {
+        // Empty screen -> slide: appear immediately with smooth entrance animation!
+        mountSlideWithAnimation(nextContent, nextRef);
+    } else {
+        // Slide A -> Slide B: fast clean fade out (180ms), swap text, then smooth entrance animation
+        slideTextEl.classList.remove('show');
+        if (slideReferenceEl) slideReferenceEl.classList.remove('show');
 
-    showTimeoutId = setTimeout(() => {
-        slideTextEl.textContent = content || '';
-        slideTextEl.className = 'slide-text ' + (activeTextAnimation || 'fade');
-        void slideTextEl.offsetWidth; // force clean keyframe replay every slide
-        slideTextEl.classList.add('show');
-
-        if (slideReferenceEl) {
-            if (reference) {
-                slideReferenceEl.textContent = reference;
-                slideReferenceEl.classList.remove('hidden');
-                slideReferenceEl.classList.add('show');
-            } else {
-                slideReferenceEl.textContent = '';
-                slideReferenceEl.classList.add('hidden');
-            }
-        }
-        showTimeoutId = null;
-    }, 280);
+        showTimeoutId = setTimeout(() => {
+            mountSlideWithAnimation(nextContent, nextRef);
+            showTimeoutId = null;
+        }, 190);
+    }
 
     renderCountdownUI();
 }
 
 function clearSlide() {
     isSlideShowing = false;
+    currentDisplayedContent = '';
+    currentDisplayedReference = '';
+    if (showRafId !== null) {
+        cancelAnimationFrame(showRafId);
+        showRafId = null;
+    }
     if (showTimeoutId) {
         clearTimeout(showTimeoutId);
         showTimeoutId = null;
@@ -219,7 +272,7 @@ function clearSlide() {
             replayDefaultScreenEntrance();
         }
         clearTimeoutId = null;
-    }, 300);
+    }, 220);
 
     renderCountdownUI();
 }
@@ -368,16 +421,13 @@ function applySettings(settings) {
     if (document.getElementById('defMainTxt')) document.getElementById('defMainTxt').textContent = settings.defMain || '';
     if (document.getElementById('defLocTxt')) document.getElementById('defLocTxt').textContent = settings.defLoc || '';
 
-    if (settings.textAnimation) {
-        const prevAnim = activeTextAnimation;
+    if (settings.textAnimation && settings.textAnimation !== activeTextAnimation) {
         activeTextAnimation = settings.textAnimation;
         const isShowing = slideTextEl.classList.contains('show');
         slideTextEl.className = 'slide-text ' + activeTextAnimation;
         if (isShowing) {
-            if (prevAnim !== activeTextAnimation) {
-                void slideTextEl.offsetWidth; // replay newly picked animation immediately
-            }
-            slideTextEl.classList.add('show');
+            void slideTextEl.offsetWidth; // replay newly picked animation immediately
+            requestAnimationFrame(() => slideTextEl.classList.add('show'));
         }
     }
 

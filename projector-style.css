@@ -125,15 +125,16 @@ body {
     opacity: 0;
     transform: none;
     filter: none;
-    transition: opacity 0.25s ease-out;
+    transition: opacity 0.18s ease-out;
     white-space: pre-wrap;
     word-break: break-word;
     will-change: opacity, transform, filter;
 }
 
-/* Fallback if no animation class is assigned */
+/* Disable opacity transition while entering so CSS @keyframes run cleanly without flicker */
 .slide-text.show {
     opacity: 1;
+    transition: none;
 }
 
 /* Keyframe Animations (always replay cleanly on slide change & selection) */
