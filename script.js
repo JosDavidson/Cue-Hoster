@@ -266,43 +266,43 @@ const BIBLE_BOOKS = [
 // ═══════════════════════════════════════════════
 //  DOM References
 // ═══════════════════════════════════════════════
-const pageListEl             = document.getElementById('pageList');
-const slideListEl            = document.getElementById('slideList');
-const searchInput            = document.getElementById('searchInput');
-const clearSearchBtn         = document.getElementById('clearSearchBtn');
-const currentPageTitle       = document.getElementById('currentPageTitle');
-const sourceBadge            = document.getElementById('sourceBadge');
-const slideCountBadge        = document.getElementById('slideCountBadge');
-const livePreviewContent     = document.getElementById('livePreviewContent');
-const stagedPreviewContent   = document.getElementById('stagedPreviewContent');
-const stagedPreviewBox       = document.getElementById('stagedPreviewBox');
-const livePreviewBox         = document.getElementById('livePreviewBox');
-const stagedPreviewRef       = document.getElementById('stagedPreviewRef');
-const livePreviewRef         = document.getElementById('livePreviewRef');
-const stagedRefLabel         = document.getElementById('stagedRefLabel');
-const liveRefLabel           = document.getElementById('liveRefLabel');
-const liveBadge              = document.getElementById('liveBadge');
-const liveBadgeText          = document.getElementById('liveBadgeText');
-const openProjectorBtn       = document.getElementById('openProjectorBtn');
-const clearProjectorBtn2     = document.getElementById('clearProjectorBtn2');
-const goLiveBtn              = document.getElementById('goLiveBtn');
-const toastEl                = document.getElementById('toast');
-const decreaseFontBtn        = document.getElementById('decreaseFontBtn');
-const increaseFontBtn        = document.getElementById('increaseFontBtn');
+const pageListEl = document.getElementById('pageList');
+const slideListEl = document.getElementById('slideList');
+const searchInput = document.getElementById('searchInput');
+const clearSearchBtn = document.getElementById('clearSearchBtn');
+const currentPageTitle = document.getElementById('currentPageTitle');
+const sourceBadge = document.getElementById('sourceBadge');
+const slideCountBadge = document.getElementById('slideCountBadge');
+const livePreviewContent = document.getElementById('livePreviewContent');
+const stagedPreviewContent = document.getElementById('stagedPreviewContent');
+const stagedPreviewBox = document.getElementById('stagedPreviewBox');
+const livePreviewBox = document.getElementById('livePreviewBox');
+const stagedPreviewRef = document.getElementById('stagedPreviewRef');
+const livePreviewRef = document.getElementById('livePreviewRef');
+const stagedRefLabel = document.getElementById('stagedRefLabel');
+const liveRefLabel = document.getElementById('liveRefLabel');
+const liveBadge = document.getElementById('liveBadge');
+const liveBadgeText = document.getElementById('liveBadgeText');
+const openProjectorBtn = document.getElementById('openProjectorBtn');
+const clearProjectorBtn2 = document.getElementById('clearProjectorBtn2');
+const goLiveBtn = document.getElementById('goLiveBtn');
+const toastEl = document.getElementById('toast');
+const decreaseFontBtn = document.getElementById('decreaseFontBtn');
+const increaseFontBtn = document.getElementById('increaseFontBtn');
 const currentFontSizeDisplay = document.getElementById('currentFontSizeDisplay');
-const slideCounterDisplay    = document.getElementById('slideCounterDisplay');
-const addManualTextBtn       = document.getElementById('addManualTextBtn');
-const prevSlideBtn           = document.getElementById('prevSlideBtn');
-const nextSlideBtn           = document.getElementById('nextSlideBtn');
-const saveSettingsBtn        = document.getElementById('saveSettingsBtn');
-const searchOnlineBtn        = document.getElementById('searchOnlineBtn');
-const pageActions            = document.getElementById('pageActions');
-const saveTempToLibraryBtn   = document.getElementById('saveTempToLibraryBtn');
-const copyPageBtn            = document.getElementById('copyPageBtn');
-const editPageBtn            = document.getElementById('editPageBtn');
-const deletePageBtn          = document.getElementById('deletePageBtn');
-const topSection             = document.getElementById('topSection');
-const toggleStageSizeBtn     = document.getElementById('toggleStageSizeBtn');
+const slideCounterDisplay = document.getElementById('slideCounterDisplay');
+const addManualTextBtn = document.getElementById('addManualTextBtn');
+const prevSlideBtn = document.getElementById('prevSlideBtn');
+const nextSlideBtn = document.getElementById('nextSlideBtn');
+const saveSettingsBtn = document.getElementById('saveSettingsBtn');
+const searchOnlineBtn = document.getElementById('searchOnlineBtn');
+const pageActions = document.getElementById('pageActions');
+const saveTempToLibraryBtn = document.getElementById('saveTempToLibraryBtn');
+const copyPageBtn = document.getElementById('copyPageBtn');
+const editPageBtn = document.getElementById('editPageBtn');
+const deletePageBtn = document.getElementById('deletePageBtn');
+const topSection = document.getElementById('topSection');
+const toggleStageSizeBtn = document.getElementById('toggleStageSizeBtn');
 
 // ═══════════════════════════════════════════════
 //  Data Helpers
@@ -1333,19 +1333,19 @@ let panelLayout = (() => {
     };
 })();
 
-const appContainerEl       = document.getElementById('appContainer');
-const mainContentEl        = document.getElementById('mainContent');
-const sidebarEl            = document.getElementById('sidebar');
-const sidebarResizer       = document.getElementById('sidebarResizer');
-const stageResizeRow       = document.getElementById('stageResizeRow');
-const dualPreviewSection   = document.getElementById('dualPreviewSection');
+const appContainerEl = document.getElementById('appContainer');
+const mainContentEl = document.getElementById('mainContent');
+const sidebarEl = document.getElementById('sidebar');
+const sidebarResizer = document.getElementById('sidebarResizer');
+const stageResizeRow = document.getElementById('stageResizeRow');
+const dualPreviewSection = document.getElementById('dualPreviewSection');
 const stageEdgeLeftResizer = document.getElementById('stageEdgeLeftResizer');
-const stageEdgeRightResizer= document.getElementById('stageEdgeRightResizer');
-const previewSplitResizer  = document.getElementById('previewSplitResizer');
+const stageEdgeRightResizer = document.getElementById('stageEdgeRightResizer');
+const previewSplitResizer = document.getElementById('previewSplitResizer');
 const stageVerticalResizer = document.getElementById('stageVerticalResizer');
-const swapSidebarSideBtn   = document.getElementById('swapSidebarSideBtn');
-const swapStageOrderBtn    = document.getElementById('swapStageOrderBtn');
-const resetLayoutBtn       = document.getElementById('resetLayoutBtn');
+const swapSidebarSideBtn = document.getElementById('swapSidebarSideBtn');
+const swapStageOrderBtn = document.getElementById('swapStageOrderBtn');
+const resetLayoutBtn = document.getElementById('resetLayoutBtn');
 
 function isLayoutCustomized() {
     return (
@@ -1589,9 +1589,9 @@ let libraryClipboard = (() => {
 })();
 
 const libraryClipboardBar = document.getElementById('libraryClipboardBar');
-const clipboardLabel      = document.getElementById('clipboardLabel');
-const pasteRootBtn        = document.getElementById('pasteRootBtn');
-const clearClipboardBtn   = document.getElementById('clearClipboardBtn');
+const clipboardLabel = document.getElementById('clipboardLabel');
+const pasteRootBtn = document.getElementById('pasteRootBtn');
+const clearClipboardBtn = document.getElementById('clearClipboardBtn');
 
 function saveClipboard(item) {
     libraryClipboard = item;
@@ -1801,11 +1801,11 @@ function showToast(message) {
 // ═══════════════════════════════════════════════
 //  Add Custom Text Modal
 // ═══════════════════════════════════════════════
-const addTextModal       = document.getElementById('addTextModal');
-const closeModalBtn      = document.getElementById('closeModalBtn');
-const cancelModalBtn     = document.getElementById('cancelModalBtn');
-const saveCustomTextBtn  = document.getElementById('saveCustomTextBtn');
-const customTitleInput   = document.getElementById('customTitle');
+const addTextModal = document.getElementById('addTextModal');
+const closeModalBtn = document.getElementById('closeModalBtn');
+const cancelModalBtn = document.getElementById('cancelModalBtn');
+const saveCustomTextBtn = document.getElementById('saveCustomTextBtn');
+const customTitleInput = document.getElementById('customTitle');
 const customContentInput = document.getElementById('customContent');
 
 function populateFolderDropdown() {
@@ -1839,7 +1839,7 @@ function closeModal() {
 }
 
 function saveCustomText() {
-    const title   = customTitleInput.value.trim() || 'Untitled';
+    const title = customTitleInput.value.trim() || 'Untitled';
     const content = customContentInput.value.trim();
     if (!content) { showToast('Content cannot be empty'); return; }
 
@@ -1937,11 +1937,11 @@ customContentInput.addEventListener('click', async () => {
 // ═══════════════════════════════════════════════
 let editingFolderId = null;
 
-const folderModal          = document.getElementById('folderModal');
-const closeFolderModalBtn  = document.getElementById('closeFolderModalBtn');
+const folderModal = document.getElementById('folderModal');
+const closeFolderModalBtn = document.getElementById('closeFolderModalBtn');
 const cancelFolderModalBtn = document.getElementById('cancelFolderModalBtn');
-const saveFolderBtn        = document.getElementById('saveFolderBtn');
-const folderNameInput      = document.getElementById('folderNameInput');
+const saveFolderBtn = document.getElementById('saveFolderBtn');
+const folderNameInput = document.getElementById('folderNameInput');
 
 function openFolderEditModal(folderId = null) {
     editingFolderId = folderId;
@@ -2094,7 +2094,7 @@ if (backToSidebarBtn) {
 //  Bible Tab — Fast CDN Tamil O.V. BSI & KJV + Cascading Pickers
 // ═══════════════════════════════════════════════
 const TAMIL_CDN_BASE = 'https://cdn.jsdelivr.net/gh/aruljohn/Bible-tamil@main';
-const KJV_CDN_BASE   = 'https://cdn.jsdelivr.net/gh/aruljohn/Bible-kjv@master';
+const KJV_CDN_BASE = 'https://cdn.jsdelivr.net/gh/aruljohn/Bible-kjv@master';
 const BOLLS_STATIC_BASE = 'https://bolls.life/static/translations';
 
 const bibleBookCache = new Map();       // key: `ta_${bookIdx}` | `en_${bookIdx}`
@@ -2102,8 +2102,8 @@ const fullBibleStaticCache = new Map(); // key: `TBSI` | `TAMOVR` | `KJV`
 
 // Exact chapter counts for all 66 canonical books so Chapter dropdown updates instantly
 const BIBLE_CHAPTER_COUNTS = [
-    50,40,27,36,34,24,21,4,31,24,22,25,29,36,10,13,10,42,150,31,12,8,66,52,5,48,12,14,3,9,1,4,7,3,3,3,2,14,4,
-    28,16,24,21,28,16,16,13,6,6,4,4,5,3,6,4,3,1,13,5,5,3,5,1,1,1,22
+    50, 40, 27, 36, 34, 24, 21, 4, 31, 24, 22, 25, 29, 36, 10, 13, 10, 42, 150, 31, 12, 8, 66, 52, 5, 48, 12, 14, 3, 9, 1, 4, 7, 3, 3, 3, 2, 14, 4,
+    28, 16, 24, 21, 28, 16, 16, 13, 6, 6, 4, 4, 5, 3, 6, 4, 3, 1, 13, 5, 5, 3, 5, 1, 1, 1, 22
 ];
 
 const BIBLE_BOOK_ALIASES = {
@@ -2160,19 +2160,19 @@ const BIBLE_BOOK_ALIASES = {
     'rev': 65, 'rv': 65, 'வெளி': 65
 };
 
-const bibleTranslation    = document.getElementById('bibleTranslation');
-const bibleBookSelect     = document.getElementById('bibleBookSelect');
-const bibleChapterSelect  = document.getElementById('bibleChapterSelect');
-const bibleVerseSelect    = document.getElementById('bibleVerseSelect');
-const bibleSearchInput    = document.getElementById('bibleSearchInput');
-const bibleSearchBtn      = document.getElementById('bibleSearchBtn');
+const bibleTranslation = document.getElementById('bibleTranslation');
+const bibleBookSelect = document.getElementById('bibleBookSelect');
+const bibleChapterSelect = document.getElementById('bibleChapterSelect');
+const bibleVerseSelect = document.getElementById('bibleVerseSelect');
+const bibleSearchInput = document.getElementById('bibleSearchInput');
+const bibleSearchBtn = document.getElementById('bibleSearchBtn');
 const bibleLoadChapterBtn = document.getElementById('bibleLoadChapterBtn');
-const bibleVerseResults   = document.getElementById('bibleVerseResults');
-const bibleComputedRef    = document.getElementById('bibleComputedRef');
-const bibleQuickText      = document.getElementById('bibleQuickText');
-const bibleStageBtn       = document.getElementById('bibleStageBtn');
-const bibleGoLiveBtn      = document.getElementById('bibleGoLiveBtn');
-const bibleSaveBtn        = document.getElementById('bibleSaveBtn');
+const bibleVerseResults = document.getElementById('bibleVerseResults');
+const bibleComputedRef = document.getElementById('bibleComputedRef');
+const bibleQuickText = document.getElementById('bibleQuickText');
+const bibleStageBtn = document.getElementById('bibleStageBtn');
+const bibleGoLiveBtn = document.getElementById('bibleGoLiveBtn');
+const bibleSaveBtn = document.getElementById('bibleSaveBtn');
 
 let currentBibleChapterItems = [];
 let currentBibleChapterHeading = '';
@@ -2877,27 +2877,27 @@ document.querySelectorAll('#textColorPresets .swatch-btn').forEach(btn => {
 // ═══════════════════════════════════════════════
 //  Background Media Controls (Staged in Preview → Go Live!)
 // ═══════════════════════════════════════════════
-const mediaTypeBtns        = document.querySelectorAll('.media-type-btn');
-const bgMediaUrlInput      = document.getElementById('bgMediaUrl');
-const applyBgMediaUrlBtn   = document.getElementById('applyBgMediaUrlBtn');
-const bgMediaFileInput     = document.getElementById('bgMediaFileInput');
+const mediaTypeBtns = document.querySelectorAll('.media-type-btn');
+const bgMediaUrlInput = document.getElementById('bgMediaUrl');
+const applyBgMediaUrlBtn = document.getElementById('applyBgMediaUrlBtn');
+const bgMediaFileInput = document.getElementById('bgMediaFileInput');
 const chooseBgMediaFileBtn = document.getElementById('chooseBgMediaFileBtn');
-const clearBgMediaBtn      = document.getElementById('clearBgMediaBtn');
-const bgMediaThumbWrap     = document.getElementById('bgMediaThumbWrap');
-const bgMediaThumbImg      = document.getElementById('bgMediaThumbImg');
-const bgMediaThumbVideo    = document.getElementById('bgMediaThumbVideo');
-const bgMediaThumbLabel    = document.getElementById('bgMediaThumbLabel');
-const bgDimSlider          = document.getElementById('bgDimSlider');
-const bgDimValue           = document.getElementById('bgDimValue');
-const bgBlurSlider         = document.getElementById('bgBlurSlider');
-const bgBlurValue          = document.getElementById('bgBlurValue');
-const bgVideoLoop          = document.getElementById('bgVideoLoop');
-const bgVideoMute          = document.getElementById('bgVideoMute');
-const bgHideDefaultText    = document.getElementById('bgHideDefaultText');
-const bgMediaStagePill     = document.getElementById('bgMediaStagePill');
-const bgMediaActiveDot     = document.getElementById('bgMediaActiveDot');
-const quickBgDot           = document.getElementById('quickBgDot');
-const quickBgLabel         = document.getElementById('quickBgLabel');
+const clearBgMediaBtn = document.getElementById('clearBgMediaBtn');
+const bgMediaThumbWrap = document.getElementById('bgMediaThumbWrap');
+const bgMediaThumbImg = document.getElementById('bgMediaThumbImg');
+const bgMediaThumbVideo = document.getElementById('bgMediaThumbVideo');
+const bgMediaThumbLabel = document.getElementById('bgMediaThumbLabel');
+const bgDimSlider = document.getElementById('bgDimSlider');
+const bgDimValue = document.getElementById('bgDimValue');
+const bgBlurSlider = document.getElementById('bgBlurSlider');
+const bgBlurValue = document.getElementById('bgBlurValue');
+const bgVideoLoop = document.getElementById('bgVideoLoop');
+const bgVideoMute = document.getElementById('bgVideoMute');
+const bgHideDefaultText = document.getElementById('bgHideDefaultText');
+const bgMediaStagePill = document.getElementById('bgMediaStagePill');
+const bgMediaActiveDot = document.getElementById('bgMediaActiveDot');
+const quickBgDot = document.getElementById('quickBgDot');
+const quickBgLabel = document.getElementById('quickBgLabel');
 
 // Broadcast ONLY live local media to the projector window
 function broadcastLocalMedia() {
@@ -3148,15 +3148,15 @@ function applySettingsToNavbar(s) {
         if (document.activeElement === el) return;
         el.value = val;
     };
-    set('motionType',       s.motionType       || 'float-up');
-    set('bgGradientStart',  s.bgGradientStart  || '#10172b');
-    set('bgGradientEnd',    s.bgGradientEnd    || '#040711');
-    set('textColor',        s.textColor        || '#ffffff');
-    set('textAnimation',    s.textAnimation    || 'fade');
-    set('defSub1',          s.defSub1          || 'தென்னிந்திய திருச்சபை');
-    set('defSub2',          s.defSub2          || 'திருநெல்வேலி திருமண்டலம்');
-    set('defMain',          s.defMain          || 'தூய யோவான் ஆலயம்');
-    set('defLoc',           s.defLoc           || 'சாந்தபுரம்');
+    set('motionType', s.motionType || 'float-up');
+    set('bgGradientStart', s.bgGradientStart || '#10172b');
+    set('bgGradientEnd', s.bgGradientEnd || '#040711');
+    set('textColor', s.textColor || '#ffffff');
+    set('textAnimation', s.textAnimation || 'fade');
+    set('defSub1', s.defSub1 || 'தென்னிந்திய திருச்சபை');
+    set('defSub2', s.defSub2 || 'திருநெல்வேலி திருமண்டலம்');
+    set('defMain', s.defMain || 'தூய யோவான் ஆலயம்');
+    set('defLoc', s.defLoc || 'சாந்தபுரம்');
 
     if (s.useCustomTextColor !== undefined) {
         useCustomTextColor = Boolean(s.useCustomTextColor);
@@ -3236,33 +3236,33 @@ function loadSettings() {
 function gatherSettings() {
     const get = id => document.getElementById(id)?.value || '';
     return {
-        motionType:      get('motionType'),
+        motionType: get('motionType'),
         bgGradientStart: get('bgGradientStart'),
-        bgGradientEnd:   get('bgGradientEnd'),
-        textColor:       get('textColor'),
+        bgGradientEnd: get('bgGradientEnd'),
+        textColor: get('textColor'),
         useCustomTextColor: Boolean(useCustomTextColor),
-        textAnimation:   get('textAnimation'),
-        textAlign:       get('textAlign') || 'justify',
-        defSub1:         get('defSub1'),
-        defSub2:         get('defSub2'),
-        defMain:         get('defMain'),
-        defLoc:          get('defLoc'),
-        fontSize:        currentFontSize + 'vw',
-        bgMediaType:     liveLocalBgMedia.objectUrl ? 'none' : liveBgMedia.type,
-        bgMediaUrl:      liveLocalBgMedia.objectUrl ? '' : liveBgMedia.url,
-        bgMediaDim:      liveBgMedia.dim,
-        bgMediaBlur:     liveBgMedia.blur,
-        bgVideoLoop:     liveBgMedia.loop,
-        bgVideoMute:     liveBgMedia.mute,
+        textAnimation: get('textAnimation'),
+        textAlign: get('textAlign') || 'justify',
+        defSub1: get('defSub1'),
+        defSub2: get('defSub2'),
+        defMain: get('defMain'),
+        defLoc: get('defLoc'),
+        fontSize: currentFontSize + 'vw',
+        bgMediaType: liveLocalBgMedia.objectUrl ? 'none' : liveBgMedia.type,
+        bgMediaUrl: liveLocalBgMedia.objectUrl ? '' : liveBgMedia.url,
+        bgMediaDim: liveBgMedia.dim,
+        bgMediaBlur: liveBgMedia.blur,
+        bgVideoLoop: liveBgMedia.loop,
+        bgVideoMute: liveBgMedia.mute,
         hideDefaultText: Boolean(liveBgMedia.hideDefaultText),
-        eventTheme:             eventState.eventTheme || 'none',
-        activeTextPresetId:     eventState.activeTextPresetId || 'regular',
-        countdownEnabled:       Boolean(eventState.countdownEnabled),
-        countdownTargetMs:      eventState.countdownTargetMs || getDefaultNewYearTargetMs(),
-        countdownMode:          eventState.countdownMode || 'corner',
-        countdownTitle:         eventState.countdownTitle || '',
+        eventTheme: eventState.eventTheme || 'none',
+        activeTextPresetId: eventState.activeTextPresetId || 'regular',
+        countdownEnabled: Boolean(eventState.countdownEnabled),
+        countdownTargetMs: eventState.countdownTargetMs || getDefaultNewYearTargetMs(),
+        countdownMode: eventState.countdownMode || 'corner',
+        countdownTitle: eventState.countdownTitle || '',
         countdownCompleteTitle: eventState.countdownCompleteTitle || '',
-        countdownCompleteSub:   eventState.countdownCompleteSub || ''
+        countdownCompleteSub: eventState.countdownCompleteSub || ''
     };
 }
 
@@ -3313,18 +3313,18 @@ saveSettingsBtn.addEventListener('click', () => saveSettings(false));
 //  Tamil Christian Song Lyrics Database (1,129 songs, Apache 2.0)
 //  Source: mcruncher/worshipsongs-db-dev → tamil_songs.json
 // ═══════════════════════════════════════════════
-const lyricsSearchInput   = document.getElementById('lyricsSearchInput');
-const lyricsSearchBtn     = document.getElementById('lyricsSearchBtn');
+const lyricsSearchInput = document.getElementById('lyricsSearchInput');
+const lyricsSearchBtn = document.getElementById('lyricsSearchBtn');
 const lyricsSearchResults = document.getElementById('lyricsSearchResults');
-const lyricsDisplayMode   = document.getElementById('lyricsDisplayMode');
-const lyricsBookFilter    = document.getElementById('lyricsBookFilter');
-const lyricsStatusPill    = document.getElementById('lyricsStatusPill');
+const lyricsDisplayMode = document.getElementById('lyricsDisplayMode');
+const lyricsBookFilter = document.getElementById('lyricsBookFilter');
+const lyricsStatusPill = document.getElementById('lyricsStatusPill');
 
-const searchOnlineModal    = document.getElementById('searchOnlineModal');
+const searchOnlineModal = document.getElementById('searchOnlineModal');
 const closeSearchOnlineBtn = document.getElementById('closeSearchOnlineBtn');
-const onlineSearchInput    = document.getElementById('onlineSearchInput');
-const doOnlineSearchBtn    = document.getElementById('doOnlineSearchBtn');
-const onlineSearchResults  = document.getElementById('onlineSearchResults');
+const onlineSearchInput = document.getElementById('onlineSearchInput');
+const doOnlineSearchBtn = document.getElementById('doOnlineSearchBtn');
+const onlineSearchResults = document.getElementById('onlineSearchResults');
 
 let tamilSongsDB = null;
 let tamilSongsLoadPromise = null;
@@ -3433,7 +3433,7 @@ function filterTamilSongs(query, bookFilter = '') {
         } else if (taTitle.includes(q) || enTitle.includes(q) || author.includes(q) || songBook.toLowerCase().includes(q)) {
             matches.push({ song, score: 2 });
         } else if ((song.slides && song.slides.some(s => s.toLowerCase().includes(q))) ||
-                   (song.roman && song.roman.some(s => s.toLowerCase().includes(q)))) {
+            (song.roman && song.roman.some(s => s.toLowerCase().includes(q)))) {
             matches.push({ song, score: 1 });
         }
     }
@@ -3994,9 +3994,9 @@ const BUILT_IN_TEXT_PRESETS = [
         name: 'New Year',
         isDefault: true,
         theme: 'newyear',
-        defSub1: 'புத்தாண்டு நன்றி ஆராதனை • 2027',
-        defSub2: 'கர்த்தர் உன்னை ஆசீர்வதித்து காக்கக்கடவர்',
-        defMain: 'இனிய புத்தாண்டு நல்வாழ்த்துக்கள்',
+        defSub1: 'புத்தாண்டு ஸ்தோத்திர வாக்குத்தத்த ஆராதனை - 2027',
+        defSub2: '2 கொரிந்தியர் 9:8',
+        defMain: 'இனிய புத்தாண்டு நல்வாழ்த்துகள்',
         defLoc: 'தூய யோவான் ஆலயம் • சாந்தபுரம்'
     }
 ];
@@ -4055,27 +4055,27 @@ function getCountdownShortDisplay() {
     return `${pad(mins)}:${pad(secs)}`;
 }
 
-const defaultTextPresetList  = document.getElementById('defaultTextPresetList');
-const activePresetBadge      = document.getElementById('activePresetBadge');
-const eventThemeSelect       = document.getElementById('eventThemeSelect');
-const eventThemeDot          = document.getElementById('eventThemeDot');
-const newPresetNameInput     = document.getElementById('newPresetNameInput');
-const saveTextPresetBtn      = document.getElementById('saveTextPresetBtn');
+const defaultTextPresetList = document.getElementById('defaultTextPresetList');
+const activePresetBadge = document.getElementById('activePresetBadge');
+const eventThemeSelect = document.getElementById('eventThemeSelect');
+const eventThemeDot = document.getElementById('eventThemeDot');
+const newPresetNameInput = document.getElementById('newPresetNameInput');
+const saveTextPresetBtn = document.getElementById('saveTextPresetBtn');
 
-const headerCountdownPill    = document.getElementById('headerCountdownPill');
-const headerCountdownText    = document.getElementById('headerCountdownText');
-const countdownStatusPill    = document.getElementById('countdownStatusPill');
-const portalCountdownCard    = document.getElementById('portalCountdownCard');
+const headerCountdownPill = document.getElementById('headerCountdownPill');
+const headerCountdownText = document.getElementById('headerCountdownText');
+const countdownStatusPill = document.getElementById('countdownStatusPill');
+const portalCountdownCard = document.getElementById('portalCountdownCard');
 const portalCountdownTitlePreview = document.getElementById('portalCountdownTitlePreview');
 const portalCountdownReadout = document.getElementById('portalCountdownReadout');
-const portalCountdownHint    = document.getElementById('portalCountdownHint');
-const countdownTargetInput   = document.getElementById('countdownTargetInput');
-const countdownTitleInput    = document.getElementById('countdownTitleInput');
+const portalCountdownHint = document.getElementById('portalCountdownHint');
+const countdownTargetInput = document.getElementById('countdownTargetInput');
+const countdownTitleInput = document.getElementById('countdownTitleInput');
 const countdownCompleteTitle = document.getElementById('countdownCompleteTitle');
-const countdownCompleteSub   = document.getElementById('countdownCompleteSub');
-const toggleCountdownBtn     = document.getElementById('toggleCountdownBtn');
-const resetCountdownBtn      = document.getElementById('resetCountdownBtn');
-const eventsActiveDot        = document.getElementById('eventsActiveDot');
+const countdownCompleteSub = document.getElementById('countdownCompleteSub');
+const toggleCountdownBtn = document.getElementById('toggleCountdownBtn');
+const resetCountdownBtn = document.getElementById('resetCountdownBtn');
+const eventsActiveDot = document.getElementById('eventsActiveDot');
 
 function renderDefaultTextPresets() {
     if (!defaultTextPresetList) return;
@@ -4382,18 +4382,18 @@ setInterval(updateCountdownDisplayTick, 1000);
 // ═══════════════════════════════════════════════
 let editingSlideIdx = -1;
 
-const editSlideModal         = document.getElementById('editSlideModal');
-const editSlideModalTitle    = document.getElementById('editSlideModalTitle');
-const editSlideModalSub      = document.getElementById('editSlideModalSub');
+const editSlideModal = document.getElementById('editSlideModal');
+const editSlideModalTitle = document.getElementById('editSlideModalTitle');
+const editSlideModalSub = document.getElementById('editSlideModalSub');
 const closeEditSlideModalBtn = document.getElementById('closeEditSlideModalBtn');
-const cancelEditSlideBtn     = document.getElementById('cancelEditSlideBtn');
-const saveSingleSlideBtn     = document.getElementById('saveSingleSlideBtn');
-const editSlideTextarea      = document.getElementById('editSlideTextarea');
-const editSlideRefGroup      = document.getElementById('editSlideRefGroup');
-const editSlideRefInput      = document.getElementById('editSlideRefInput');
-const editSlideLiveWrap      = document.getElementById('editSlideLiveWrap');
-const editSlideUpdateLive    = document.getElementById('editSlideUpdateLive');
-const editSlideBackendNote   = document.getElementById('editSlideBackendNote');
+const cancelEditSlideBtn = document.getElementById('cancelEditSlideBtn');
+const saveSingleSlideBtn = document.getElementById('saveSingleSlideBtn');
+const editSlideTextarea = document.getElementById('editSlideTextarea');
+const editSlideRefGroup = document.getElementById('editSlideRefGroup');
+const editSlideRefInput = document.getElementById('editSlideRefInput');
+const editSlideLiveWrap = document.getElementById('editSlideLiveWrap');
+const editSlideUpdateLive = document.getElementById('editSlideUpdateLive');
+const editSlideBackendNote = document.getElementById('editSlideBackendNote');
 
 function openEditSlideModal(slideIdx) {
     const active = getActivePresentation();

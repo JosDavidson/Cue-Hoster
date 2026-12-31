@@ -176,6 +176,8 @@ const cdUnitDays          = document.getElementById('cdUnitDays');
 const cdSepDays           = document.getElementById('cdSepDays');
 const cdUnitHours         = document.getElementById('cdUnitHours');
 const cdSepHours          = document.getElementById('cdSepHours');
+const cdUnitMins          = document.getElementById('cdUnitMins');
+const cdSepMins           = document.getElementById('cdSepMins');
 const cdDays              = document.getElementById('cdDays');
 const cdHours             = document.getElementById('cdHours');
 const cdMins              = document.getElementById('cdMins');
@@ -184,6 +186,41 @@ const cdFsFinal           = document.getElementById('cdFsFinal');
 const cdFsCelebration     = document.getElementById('cdFsCelebration');
 const cdCelebrateTitle    = document.getElementById('cdCelebrateTitle');
 const cdCelebrateSub      = document.getElementById('cdCelebrateSub');
+const cdCornerArc         = document.getElementById('cdCornerArc');
+const cdOrbitalWrap       = document.getElementById('cdOrbitalWrap');
+const cdOrbitalArc        = document.getElementById('cdOrbitalArc');
+const cdCometGroup        = document.getElementById('cdCometGroup');
+const cdDialTicks         = document.getElementById('cdDialTicks');
+const cdShockwave         = document.getElementById('cdShockwave');
+const cdFlashBloom        = document.getElementById('cdFlashBloom');
+const cdTopEmblem         = document.getElementById('cdTopEmblem');
+const cdFinalMinBadge     = document.getElementById('cdFinalMinBadge');
+
+// Generate 60 precision SVG watch-face ticks around the orbital countdown ring
+const CD_TICK_ELS = [];
+if (cdDialTicks) {
+    const svgNS = 'http://www.w3.org/2000/svg';
+    for (let i = 0; i < 60; i++) {
+        const angleRad = ((i * 6) - 90) * (Math.PI / 180);
+        const isMajor = i % 5 === 0;
+        const rInner = isMajor ? 220 : 228;
+        const rOuter = 236;
+        const line = document.createElementNS(svgNS, 'line');
+        line.setAttribute('x1', (300 + Math.cos(angleRad) * rInner).toFixed(1));
+        line.setAttribute('y1', (300 + Math.sin(angleRad) * rInner).toFixed(1));
+        line.setAttribute('x2', (300 + Math.cos(angleRad) * rOuter).toFixed(1));
+        line.setAttribute('y2', (300 + Math.sin(angleRad) * rOuter).toFixed(1));
+        line.setAttribute('stroke-width', isMajor ? '3' : '1.5');
+        if (isMajor) line.classList.add('major');
+        cdDialTicks.appendChild(line);
+        CD_TICK_ELS.push(line);
+    }
+}
+
+const CD_ORBITAL_CIRCUM = 2 * Math.PI * 244; // ~1533.1
+const CD_CORNER_CIRCUM = 2 * Math.PI * 18;   // ~113.1
+let lastCdDigits = { d: '', h: '', m: '', s: '' };
+let cdOrbitalRafId = null;
 
 let currentMotionType = null;
 let activeLocalMedia = null;
@@ -568,6 +605,13 @@ function applySettings(settings) {
             countdownConfig.targetMs = newTarget;
             celebrationTriggered = false;
             lastFinalSecond = null;
+            lastCdDigits = { d: '', h: '', m: '', s: '' };
+            if (newTarget > Date.now() && grandFxTimer) {
+                clearInterval(grandFxTimer);
+                grandFxTimer = null;
+            }
+            cdFlashBloom?.classList.remove('flash');
+            cdShockwave?.classList.remove('pulse');
         }
     }
     if (settings.countdownMode) countdownConfig.mode = settings.countdownMode;
@@ -599,21 +643,92 @@ function applySettings(settings) {
 }
 
 // ═══════════════════════════════════════════════
-//  Countdown Renderer
+//  Upgraded Broadcast-Quality Countdown Renderer
 // ═══════════════════════════════════════════════
+function setDigitWithRoll(el, key, value) {
+    if (!el || lastCdDigits[key] === value) return;
+    lastCdDigits[key] = value;
+    el.textContent = value;
+    el.classList.remove('tick-roll');
+    void el.offsetWidth;
+    el.classList.add('tick-roll');
+}
+
+function triggerShockwave() {
+    if (!cdShockwave) return;
+    cdShockwave.classList.remove('pulse');
+    void cdShockwave.offsetWidth;
+    cdShockwave.classList.add('pulse');
+}
+
+function triggerFlashBloom() {
+    if (!cdFlashBloom) return;
+    cdFlashBloom.classList.remove('flash');
+    void cdFlashBloom.offsetWidth;
+    cdFlashBloom.classList.add('flash');
+}
+
+function updateSmoothCountdownRing() {
+    if (!countdownConfig.enabled) {
+        cdOrbitalRafId = null;
+        return;
+    }
+    const remMs = Math.max(0, countdownConfig.targetMs - Date.now());
+    const secProgress = (remMs % 60000) / 60000; // 1 -> 0 over each minute
+    const isFinalTen = remMs > 0 && remMs <= 10000;
+    const dialRatio = remMs <= 0 ? 1 : (isFinalTen ? (1 - remMs / 10000) : (1 - secProgress));
+
+    if (countdownConfig.mode === 'fullscreen') {
+        if (cdOrbitalArc) {
+            cdOrbitalArc.style.strokeDashoffset = (CD_ORBITAL_CIRCUM * (1 - dialRatio)).toFixed(2);
+        }
+        if (cdCometGroup) {
+            cdCometGroup.style.transform = `rotate(${(dialRatio * 360).toFixed(2)}deg)`;
+        }
+    } else if (cdCornerArc) {
+        cdCornerArc.style.strokeDashoffset = (CD_CORNER_CIRCUM * (1 - dialRatio)).toFixed(2);
+    }
+
+    if (countdownConfig.enabled && remMs > 0) {
+        cdOrbitalRafId = requestAnimationFrame(updateSmoothCountdownRing);
+    } else {
+        cdOrbitalRafId = null;
+    }
+}
+
+function ensureSmoothRingLoop() {
+    if (cdOrbitalRafId === null && countdownConfig.enabled) {
+        cdOrbitalRafId = requestAnimationFrame(updateSmoothCountdownRing);
+    }
+}
+
 function renderCountdownUI() {
     if (!countdownCorner || !countdownFullscreen) return;
 
     if (!countdownConfig.enabled) {
+        if (cdOrbitalRafId !== null) {
+            cancelAnimationFrame(cdOrbitalRafId);
+            cdOrbitalRafId = null;
+        }
+        if (grandFxTimer) {
+            clearInterval(grandFxTimer);
+            grandFxTimer = null;
+        }
+        cdFlashBloom?.classList.remove('flash');
+        cdShockwave?.classList.remove('pulse');
+        lastFinalSecond = null;
+        lastCdDigits = { d: '', h: '', m: '', s: '' };
         countdownCorner.classList.add('hidden');
+        countdownCorner.classList.remove('is-urgent');
         countdownFullscreen.classList.add('hidden');
+        countdownFullscreen.classList.remove('is-celebrating', 'is-final-ten', 'has-promise-verses', 'has-days');
         syncDefaultOverlayVisibility();
         return;
     }
 
     const remainingMs = countdownConfig.targetMs - Date.now();
     const isDone = remainingMs <= 0;
-    const totalSec = Math.max(0, Math.floor(remainingMs / 1000));
+    const totalSec = Math.max(0, Math.ceil(remainingMs / 1000));
     const days = Math.floor(totalSec / 86400);
     const hrs = Math.floor((totalSec % 86400) / 3600);
     const mins = Math.floor((totalSec % 3600) / 60);
@@ -626,28 +741,53 @@ function renderCountdownUI() {
 
     if (isDone && !celebrationTriggered) {
         celebrationTriggered = true;
+        triggerFlashBloom();
+        triggerShockwave();
         triggerEventFX('fireworks_grand');
     }
 
+    // Light up ticks clockwise matching the active sweep (60s minute dial, or 10s final countdown sweep)
+    const isFinalTen = !isDone && remainingMs <= 10000;
+    const litCount = isDone
+        ? 60
+        : (isFinalTen
+            ? Math.min(60, Math.round((1 - remainingMs / 10000) * 60))
+            : ((60 - (totalSec % 60)) % 60));
+    for (let i = 0; i < CD_TICK_ELS.length; i++) {
+        CD_TICK_ELS[i].classList.toggle('lit', isDone || i < litCount);
+    }
+
     if (countdownConfig.mode === 'fullscreen') {
+        const isChristmasCd = /christmas|கிறிஸ்துமஸ்/i.test(countdownConfig.title || '');
+        const isFinalTenState = !isDone && totalSec <= 10 && totalSec > 0;
         countdownCorner.classList.add('hidden');
         countdownFullscreen.classList.remove('hidden');
+        countdownFullscreen.classList.toggle('is-celebrating', isDone);
+        countdownFullscreen.classList.toggle('is-final-ten', isFinalTenState);
+        countdownFullscreen.classList.toggle('has-promise-verses', !isChristmasCd);
+        countdownFullscreen.classList.toggle('has-days', !isDone && !isFinalTenState && days > 0);
         if (defaultOverlayEl) defaultOverlayEl.classList.add('hidden');
 
         if (cdFsLabel) {
             cdFsLabel.textContent = isDone ? '' : (countdownConfig.title || 'Countdown');
             cdFsLabel.classList.toggle('hidden', isDone);
         }
+        cdTopEmblem?.classList.toggle('hidden', isDone || (totalSec <= 10 && totalSec > 0));
 
         if (isDone) {
             cdFsGrid?.classList.add('hidden');
             cdFsFinal?.classList.add('hidden');
+            cdFinalMinBadge?.classList.add('hidden');
+            cdOrbitalWrap?.classList.remove('is-wide');
+            cdOrbitalWrap?.classList.add('hidden');
             cdFsCelebration?.classList.remove('hidden');
             if (cdCelebrateTitle) cdCelebrateTitle.textContent = countdownConfig.completeTitle || 'Happy New Year!';
             if (cdCelebrateSub) cdCelebrateSub.textContent = countdownConfig.completeSub || '';
         } else if (totalSec <= 10 && totalSec > 0) {
             cdFsGrid?.classList.add('hidden');
             cdFsCelebration?.classList.add('hidden');
+            cdFinalMinBadge?.classList.add('hidden');
+            cdOrbitalWrap?.classList.remove('hidden', 'is-wide');
             if (cdFsFinal) {
                 cdFsFinal.classList.remove('hidden');
                 if (lastFinalSecond !== totalSec) {
@@ -656,42 +796,65 @@ function renderCountdownUI() {
                     cdFsFinal.style.animation = 'none';
                     void cdFsFinal.offsetWidth;
                     cdFsFinal.style.animation = '';
-                    spawnSparkBurst(eventFxCanvas.width * 0.5, eventFxCanvas.height * 0.5, 18, '#fbbf24');
+                    triggerShockwave();
+                    if (eventFxCanvas) {
+                        spawnSparkBurst(eventFxCanvas.width * 0.5, eventFxCanvas.height * 0.5, 28, '#fef08a');
+                        if (totalSec === 3) {
+                            spawnFirework(eventFxCanvas.width * 0.22, eventFxCanvas.height * 0.34, 48);
+                        } else if (totalSec === 2) {
+                            spawnFirework(eventFxCanvas.width * 0.78, eventFxCanvas.height * 0.34, 48);
+                        } else if (totalSec === 1) {
+                            spawnFirework(eventFxCanvas.width * 0.26, eventFxCanvas.height * 0.3, 44);
+                            spawnFirework(eventFxCanvas.width * 0.74, eventFxCanvas.height * 0.3, 44);
+                        }
+                    }
                 }
             }
         } else {
             cdFsFinal?.classList.add('hidden');
             cdFsCelebration?.classList.add('hidden');
             cdFsGrid?.classList.remove('hidden');
+            cdOrbitalWrap?.classList.remove('hidden');
+            cdOrbitalWrap?.classList.add('is-wide');
+
+            const isFinalMinute = totalSec <= 60;
+            cdFinalMinBadge?.classList.toggle('hidden', !isFinalMinute);
 
             const showDays = days > 0;
             const showHours = showDays || hrs > 0;
+            const showMins = showHours || mins > 0;
             cdUnitDays?.classList.toggle('hidden', !showDays);
             cdSepDays?.classList.toggle('hidden', !showDays);
             cdUnitHours?.classList.toggle('hidden', !showHours);
             cdSepHours?.classList.toggle('hidden', !showHours);
+            cdUnitMins?.classList.toggle('hidden', !showMins);
+            cdSepMins?.classList.toggle('hidden', !showMins);
 
-            if (cdDays) cdDays.textContent = pad(days);
-            if (cdHours) cdHours.textContent = pad(hrs);
-            if (cdMins) cdMins.textContent = pad(mins);
-            if (cdSecs) cdSecs.textContent = pad(secs);
+            setDigitWithRoll(cdDays, 'd', pad(days));
+            setDigitWithRoll(cdHours, 'h', pad(hrs));
+            setDigitWithRoll(cdMins, 'm', pad(mins));
+            setDigitWithRoll(cdSecs, 's', pad(secs));
         }
     } else {
         // Corner pill mode
         countdownFullscreen.classList.add('hidden');
         countdownCorner.classList.remove('hidden');
+        countdownCorner.classList.toggle('is-urgent', !isDone && totalSec <= 60);
         syncDefaultOverlayVisibility();
         if (cdCornerLabel) cdCornerLabel.textContent = isDone ? (countdownConfig.completeTitle || 'Celebration!') : (countdownConfig.title || 'Countdown');
-        if (cdCornerTime) cdCornerTime.textContent = isDone ? '🎉' : compactStr;
+        if (cdCornerTime) cdCornerTime.textContent = isDone ? '🎉 LIVE!' : compactStr;
     }
+
+    ensureSmoothRingLoop();
 }
 
-setInterval(renderCountdownUI, 500);
+setInterval(renderCountdownUI, 250);
 
 // ═══════════════════════════════════════════════
-//  GPU-Light Canvas Event Animations (Fireworks, Christmas Star, Sparkles)
+//  Upgraded Canvas FX (Launching Rockets, Chrysanthemum Firework Trails & Confetti)
 // ═══════════════════════════════════════════════
 let fxParticles = [];
+let fxRockets = [];
 let fxFrameId = null;
 let grandFxTimer = null;
 
@@ -705,47 +868,94 @@ resizeFxCanvas();
 
 const FIREWORK_PALETTES = [
     ['#fbbf24', '#fef08a', '#f59e0b', '#ffffff'],
-    ['#60a5fa', '#e0f2fe', '#a78bfa', '#fbbf24'],
-    ['#34d399', '#fef08a', '#fb7185', '#ffffff']
+    ['#60a5fa', '#e0f2fe', '#c084fc', '#fbbf24'],
+    ['#34d399', '#fef08a', '#fb7185', '#ffffff'],
+    ['#fde047', '#fb923c', '#fff7ed', '#f472b6']
 ];
 
-function spawnFirework(x, y, count = 56) {
+function launchRocket(targetX, targetY) {
     if (!eventFxCanvas) return;
+    const startX = targetX + (Math.random() - 0.5) * 140;
+    const startY = eventFxCanvas.height + 10;
+    fxRockets.push({
+        x: startX,
+        y: startY,
+        tx: targetX,
+        ty: targetY,
+        vx: (targetX - startX) / 28,
+        vy: (targetY - startY) / 28,
+        trail: [],
+        life: 0,
+        maxLife: 28,
+        color: '#fef08a'
+    });
+    ensureFxLoop();
+}
+
+function spawnFirework(x, y, count = 64, force = false) {
+    const cap = force ? 480 : 380;
+    if (!eventFxCanvas || fxParticles.length > cap) return;
     const palette = FIREWORK_PALETTES[Math.floor(Math.random() * FIREWORK_PALETTES.length)];
+    // Inner glowing ring + outer chrysanthemum willow streaks
     for (let i = 0; i < count; i++) {
-        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.2;
-        const speed = 1.6 + Math.random() * 5.2;
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.16;
+        const speed = (i % 3 === 0 ? 1.8 : 3.2) + Math.random() * 4.4;
         fxParticles.push({
             x,
             y,
+            px: x,
+            py: y,
             vx: Math.cos(angle) * speed,
             vy: Math.sin(angle) * speed,
-            radius: 1.8 + Math.random() * 2.8,
+            radius: 1.8 + Math.random() * 2.5,
             color: palette[Math.floor(Math.random() * palette.length)],
             alpha: 1,
-            decay: 0.01 + Math.random() * 0.012,
-            gravity: 0.06,
-            shape: 'dot'
+            decay: 0.0085 + Math.random() * 0.011,
+            gravity: 0.055,
+            shape: i % 5 === 0 ? 'star' : 'streak'
+        });
+    }
+    // Add a handful of shimmering confetti ribbons
+    for (let c = 0; c < 12; c++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 1.2 + Math.random() * 3.4;
+        fxParticles.push({
+            x,
+            y,
+            px: x,
+            py: y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 1.5,
+            radius: 4 + Math.random() * 4,
+            color: palette[Math.floor(Math.random() * palette.length)],
+            alpha: 1,
+            decay: 0.0055 + Math.random() * 0.005,
+            gravity: 0.04,
+            rot: Math.random() * Math.PI,
+            vRot: (Math.random() - 0.5) * 0.25,
+            shape: 'confetti'
         });
     }
     ensureFxLoop();
 }
 
 function spawnSparkBurst(x, y, count = 36, color = '#fde68a') {
-    if (!eventFxCanvas) return;
+    if (!eventFxCanvas || fxParticles.length > 340) return;
     for (let i = 0; i < count; i++) {
         const angle = Math.random() * Math.PI * 2;
-        const speed = 0.8 + Math.random() * 4.2;
+        const speed = 1.0 + Math.random() * 4.8;
         fxParticles.push({
             x,
             y,
+            px: x,
+            py: y,
             vx: Math.cos(angle) * speed,
-            vy: Math.sin(angle) * speed - 1.2,
-            radius: 2 + Math.random() * 3.5,
+            vy: Math.sin(angle) * speed - 1.1,
+            radius: 2 + Math.random() * 3.4,
             color,
             alpha: 1,
-            decay: 0.008 + Math.random() * 0.01,
-            gravity: 0.025,
+            decay: 0.009 + Math.random() * 0.01,
+            gravity: 0.028,
             shape: 'star'
         });
     }
@@ -754,11 +964,37 @@ function spawnSparkBurst(x, y, count = 36, color = '#fde68a') {
 
 function spawnAmbientThemeParticle() {
     if (!eventFxCanvas || fxParticles.length > 220) return;
-    if (activeEventTheme === 'christmas') {
+    const isCdActive = countdownConfig.enabled && countdownConfig.mode === 'fullscreen';
+    const isCelebrating = isCdActive && (countdownConfig.targetMs - Date.now() <= 0);
+
+    if (isCelebrating && Math.random() < 0.22) {
+        launchRocket(
+            eventFxCanvas.width * (0.14 + Math.random() * 0.72),
+            eventFxCanvas.height * (0.16 + Math.random() * 0.36)
+        );
+    } else if (isCdActive && Math.random() < 0.38) {
+        fxParticles.push({
+            x: Math.random() * eventFxCanvas.width,
+            y: eventFxCanvas.height + 10,
+            px: 0,
+            py: 0,
+            vx: (Math.random() - 0.5) * 0.45,
+            vy: -(0.8 + Math.random() * 1.4),
+            radius: 1.8 + Math.random() * 2.8,
+            color: Math.random() < 0.65 ? '#fde68a' : '#ffffff',
+            alpha: 0.75,
+            decay: 0.003,
+            gravity: 0,
+            shape: 'star'
+        });
+        ensureFxLoop();
+    } else if (activeEventTheme === 'christmas') {
         const isGold = Math.random() < 0.45;
         fxParticles.push({
             x: Math.random() * eventFxCanvas.width,
             y: -10,
+            px: 0,
+            py: 0,
             vx: (Math.random() - 0.5) * 0.7,
             vy: 0.8 + Math.random() * 1.4,
             radius: isGold ? (2.5 + Math.random() * 3.2) : (2 + Math.random() * 2.8),
@@ -770,16 +1006,17 @@ function spawnAmbientThemeParticle() {
         });
         ensureFxLoop();
     } else if (activeEventTheme === 'newyear') {
-        if (Math.random() < 0.035) {
-            spawnFirework(
+        if (Math.random() < 0.04) {
+            launchRocket(
                 eventFxCanvas.width * (0.15 + Math.random() * 0.7),
-                eventFxCanvas.height * (0.16 + Math.random() * 0.38),
-                42
+                eventFxCanvas.height * (0.16 + Math.random() * 0.38)
             );
         } else if (Math.random() < 0.4) {
             fxParticles.push({
                 x: Math.random() * eventFxCanvas.width,
                 y: eventFxCanvas.height + 10,
+                px: 0,
+                py: 0,
                 vx: (Math.random() - 0.5) * 0.5,
                 vy: -(0.7 + Math.random() * 1.2),
                 radius: 2 + Math.random() * 2.8,
@@ -796,6 +1033,8 @@ function spawnAmbientThemeParticle() {
             fxParticles.push({
                 x: Math.random() * eventFxCanvas.width,
                 y: eventFxCanvas.height + 10,
+                px: 0,
+                py: 0,
                 vx: (Math.random() - 0.5) * 0.4,
                 vy: -(0.6 + Math.random() * 1.1),
                 radius: 2 + Math.random() * 2.6,
@@ -819,23 +1058,28 @@ function triggerEventFX(fxType) {
 
     if (fxType === 'fireworks_grand') {
         if (grandFxTimer) clearInterval(grandFxTimer);
-        spawnFirework(w * 0.28, h * 0.3, 64);
-        spawnFirework(w * 0.72, h * 0.28, 64);
-        setTimeout(() => spawnFirework(w * 0.5, h * 0.22, 80), 320);
+        spawnFirework(w * 0.25, h * 0.28, 72, true);
+        spawnFirework(w * 0.75, h * 0.26, 72, true);
+        setTimeout(() => spawnFirework(w * 0.5, h * 0.2, 88, true), 260);
+        launchRocket(w * 0.18, h * 0.32);
+        launchRocket(w * 0.82, h * 0.3);
 
         let rounds = 0;
         grandFxTimer = setInterval(() => {
             rounds++;
-            spawnFirework(w * (0.15 + Math.random() * 0.7), h * (0.16 + Math.random() * 0.4), 56);
-            if (rounds >= 14) {
+            launchRocket(w * (0.14 + Math.random() * 0.72), h * (0.15 + Math.random() * 0.38));
+            if (rounds % 2 === 0) {
+                launchRocket(w * (0.14 + Math.random() * 0.72), h * (0.15 + Math.random() * 0.36));
+            }
+            if (rounds >= 18) {
                 clearInterval(grandFxTimer);
                 grandFxTimer = null;
             }
-        }, 700);
+        }, 620);
     } else if (fxType === 'fireworks') {
-        spawnFirework(w * 0.25, h * 0.32, 54);
-        setTimeout(() => spawnFirework(w * 0.75, h * 0.28, 54), 250);
-        setTimeout(() => spawnFirework(w * 0.5, h * 0.24, 68), 520);
+        launchRocket(w * 0.26, h * 0.3);
+        setTimeout(() => launchRocket(w * 0.74, h * 0.26), 180);
+        setTimeout(() => launchRocket(w * 0.5, h * 0.22), 360);
     } else if (fxType === 'christmas_glow') {
         spawnSparkBurst(w * 0.5, h * 0.22, 48, '#fef08a');
         setTimeout(() => spawnSparkBurst(w * 0.32, h * 0.48, 28, '#34d399'), 200);
@@ -876,12 +1120,43 @@ function stepFxLoop() {
 
     fxCtx.clearRect(0, 0, eventFxCanvas.width, eventFxCanvas.height);
 
+    // 1. Update & draw ascending firework rockets with glowing tails
+    for (let r = fxRockets.length - 1; r >= 0; r--) {
+        const rk = fxRockets[r];
+        rk.trail.push({ x: rk.x, y: rk.y });
+        if (rk.trail.length > 9) rk.trail.shift();
+        rk.x += rk.vx;
+        rk.y += rk.vy;
+        rk.life++;
+
+        if (rk.trail.length > 1) {
+            fxCtx.beginPath();
+            fxCtx.moveTo(rk.trail[0].x, rk.trail[0].y);
+            for (let t = 1; t < rk.trail.length; t++) fxCtx.lineTo(rk.trail[t].x, rk.trail[t].y);
+            fxCtx.strokeStyle = 'rgba(254, 240, 138, 0.75)';
+            fxCtx.lineWidth = 2.6;
+            fxCtx.stroke();
+        }
+        fxCtx.fillStyle = '#ffffff';
+        fxCtx.beginPath();
+        fxCtx.arc(rk.x, rk.y, 3, 0, Math.PI * 2);
+        fxCtx.fill();
+
+        if (rk.life >= rk.maxLife) {
+            spawnFirework(rk.tx, rk.ty, 66);
+            fxRockets.splice(r, 1);
+        }
+    }
+
+    // 2. Update & draw sparks, glowing willow streaks, stars & confetti ribbons
     for (let i = fxParticles.length - 1; i >= 0; i--) {
         const p = fxParticles[i];
+        p.px = p.x;
+        p.py = p.y;
         p.x += p.vx;
         p.y += p.vy;
         p.vy += p.gravity;
-        p.vx *= 0.99;
+        p.vx *= 0.985;
         p.alpha -= p.decay;
 
         if (p.alpha <= 0 || p.y > eventFxCanvas.height + 40) {
@@ -891,7 +1166,22 @@ function stepFxLoop() {
 
         fxCtx.globalAlpha = Math.max(0, Math.min(1, p.alpha));
         fxCtx.fillStyle = p.color;
-        if (p.shape === 'star') {
+        if (p.shape === 'streak') {
+            fxCtx.strokeStyle = p.color;
+            fxCtx.lineWidth = p.radius * 0.95;
+            fxCtx.lineCap = 'round';
+            fxCtx.beginPath();
+            fxCtx.moveTo(p.px, p.py);
+            fxCtx.lineTo(p.x, p.y);
+            fxCtx.stroke();
+        } else if (p.shape === 'confetti') {
+            p.rot += p.vRot;
+            fxCtx.save();
+            fxCtx.translate(p.x, p.y);
+            fxCtx.rotate(p.rot);
+            fxCtx.fillRect(-p.radius * 0.65, -p.radius * 0.3, p.radius * 1.3, p.radius * 0.6);
+            fxCtx.restore();
+        } else if (p.shape === 'star') {
             drawStar(fxCtx, p.x, p.y, p.radius * 1.45);
         } else {
             fxCtx.beginPath();
@@ -901,7 +1191,7 @@ function stepFxLoop() {
     }
     fxCtx.globalAlpha = 1;
 
-    if (fxParticles.length > 0) {
+    if (fxParticles.length > 0 || fxRockets.length > 0) {
         fxFrameId = requestAnimationFrame(stepFxLoop);
     } else {
         fxFrameId = null;

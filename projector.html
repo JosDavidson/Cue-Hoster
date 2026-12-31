@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Cue - Seamless control</title>
     <link href="https://fonts.googleapis.com/css2?family=Mukta+Malar:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="projector-style.css?v=3">
+    <link rel="stylesheet" href="projector-style.css?v=5">
 </head>
 <body>
     <div class="background-display">
@@ -13,9 +13,10 @@
         <video id="bgVideo" class="bg-media hidden" autoplay muted loop playsinline></video>
         <div id="bgDimOverlay" class="bg-dim-overlay"></div>
         <div class="particles" id="particles"></div>
-        <canvas id="eventFxCanvas" class="event-fx-canvas"></canvas>
         <div class="gradient-overlay"></div>
     </div>
+
+    <canvas id="eventFxCanvas" class="event-fx-canvas"></canvas>
     
     <div id="presentationArea" class="presentation-area">
         <div class="slide-layer" id="slideLayerA">
@@ -30,41 +31,130 @@
 
     <!-- Corner Countdown Timer (shown while slides continue) -->
     <div id="countdownCorner" class="countdown-corner hidden">
-        <span class="countdown-corner-label" id="cdCornerLabel">Countdown to 2027</span>
-        <span class="countdown-corner-time" id="cdCornerTime">00:00:00</span>
+        <div class="cd-corner-gauge" aria-hidden="true">
+            <svg viewBox="0 0 44 44" class="cd-corner-svg">
+                <circle class="cd-corner-track" cx="22" cy="22" r="18"></circle>
+                <circle class="cd-corner-arc" id="cdCornerArc" cx="22" cy="22" r="18"></circle>
+            </svg>
+            <span class="cd-corner-spark">✦</span>
+        </div>
+        <div class="cd-corner-text">
+            <span class="countdown-corner-label" id="cdCornerLabel">Countdown to 2027</span>
+            <span class="countdown-corner-time" id="cdCornerTime">00:00:00</span>
+        </div>
     </div>
 
     <!-- Full Screen Event Countdown / Celebration Overlay -->
     <div id="countdownFullscreen" class="countdown-fullscreen hidden">
-        <div class="countdown-fs-ring"></div>
+        <!-- Backdrop layer sits at z-index 20 (below FX canvas at z-index 22) so fireworks shine visibly behind foreground ring & digits -->
+        <div class="cd-backdrop" aria-hidden="true">
+            <div class="cd-bg-aurora"></div>
+            <div class="cd-bg-rays"></div>
+        </div>
+        <div class="cd-shockwave" id="cdShockwave" aria-hidden="true"></div>
+        <div class="cd-flash-bloom" id="cdFlashBloom" aria-hidden="true"></div>
+
+        <!-- Precision Orbital SVG Dial Ring (wraps countdown & final 10s) -->
+        <div class="cd-orbital-wrap" id="cdOrbitalWrap" aria-hidden="true">
+            <svg class="cd-orbital-svg" viewBox="0 0 600 600">
+                <defs>
+                    <linearGradient id="cdGoldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#fef08a" />
+                        <stop offset="50%" stop-color="#fbbf24" />
+                        <stop offset="100%" stop-color="#f59e0b" />
+                    </linearGradient>
+                    <filter id="cdGoldGlow" x="-30%" y="-30%" width="160%" height="160%">
+                        <feGaussianBlur stdDeviation="5" result="blur" />
+                        <feMerge>
+                            <feMergeNode in="blur" />
+                            <feMergeNode in="SourceGraphic" />
+                        </feMerge>
+                    </filter>
+                </defs>
+                <g id="cdDialTicks" class="cd-dial-ticks"></g>
+                <circle class="cd-orbital-outer" cx="300" cy="300" r="268"></circle>
+                <circle class="cd-orbital-track" cx="300" cy="300" r="244"></circle>
+                <circle class="cd-orbital-arc" id="cdOrbitalArc" cx="300" cy="300" r="244" filter="url(#cdGoldGlow)"></circle>
+                <g id="cdCometGroup" class="cd-comet-group">
+                    <circle class="cd-comet-halo" cx="300" cy="56" r="14"></circle>
+                    <circle class="cd-comet-core" cx="300" cy="56" r="6"></circle>
+                </g>
+            </svg>
+        </div>
+
         <div class="countdown-fs-inner">
-            <div class="countdown-fs-label" id="cdFsLabel">புத்தாண்டு வரவேற்பு • Countdown to 2027</div>
-            <div class="countdown-fs-grid" id="cdFsGrid">
-                <div class="cd-unit" id="cdUnitDays">
-                    <span class="cd-num" id="cdDays">00</span>
-                    <span class="cd-cap">DAYS</span>
+            <!-- 2026 Promise Verse (Left Wing) -->
+            <aside class="cd-promise-card cd-promise-card--2026" id="cdPromise2026" aria-label="2026 Promise Verse">
+                <div class="cd-promise-sheen" aria-hidden="true"></div>
+                <div class="cd-promise-header">
+                    <span class="cd-promise-kicker">வாக்குத்தத்த வசனம்</span>
+                    <div class="cd-promise-year">2026</div>
                 </div>
-                <span class="cd-sep" id="cdSepDays">:</span>
-                <div class="cd-unit" id="cdUnitHours">
-                    <span class="cd-num" id="cdHours">00</span>
-                    <span class="cd-cap">HRS</span>
+                <div class="cd-promise-divider" aria-hidden="true"><span></span><b>✦</b><span></span></div>
+                <p class="cd-promise-verse">உங்களுக்கு இரங்கும்படி கர்த்தர் காத்திருப்பார், உங்கள்மேல் மனதுருகும்படி எழுந்திருப்பார்; கர்த்தர் நீதிசெய்கிற தேவன்; அவருக்குக் காத்திருக்கிற அனைவரும் பாக்கியவான்கள்.</p>
+                <div class="cd-promise-ref">ஏசாயா 30:18</div>
+            </aside>
+
+            <!-- Center Countdown / Final 10s / Celebration Stage -->
+            <div class="cd-center-stage">
+                <div class="cd-top-emblem" id="cdTopEmblem" aria-hidden="true">
+                    <span class="cd-emblem-line"></span>
+                    <span class="cd-emblem-star">✦</span>
+                    <span class="cd-emblem-line"></span>
                 </div>
-                <span class="cd-sep" id="cdSepHours">:</span>
-                <div class="cd-unit">
-                    <span class="cd-num" id="cdMins">00</span>
-                    <span class="cd-cap">MIN</span>
+                <div class="countdown-fs-label" id="cdFsLabel">புத்தாண்டு வரவேற்பு • Countdown to 2027</div>
+
+                <div class="countdown-fs-grid" id="cdFsGrid">
+                    <div class="cd-unit" id="cdUnitDays">
+                        <div class="cd-unit-sheen" aria-hidden="true"></div>
+                        <div class="cd-num-window"><span class="cd-num" id="cdDays">00</span></div>
+                        <span class="cd-cap">DAYS</span>
+                    </div>
+                    <span class="cd-sep" id="cdSepDays">:</span>
+                    <div class="cd-unit" id="cdUnitHours">
+                        <div class="cd-unit-sheen" aria-hidden="true"></div>
+                        <div class="cd-num-window"><span class="cd-num" id="cdHours">00</span></div>
+                        <span class="cd-cap">HRS</span>
+                    </div>
+                    <span class="cd-sep" id="cdSepHours">:</span>
+                    <div class="cd-unit" id="cdUnitMins">
+                        <div class="cd-unit-sheen" aria-hidden="true"></div>
+                        <div class="cd-num-window"><span class="cd-num" id="cdMins">00</span></div>
+                        <span class="cd-cap">MIN</span>
+                    </div>
+                    <span class="cd-sep" id="cdSepMins">:</span>
+                    <div class="cd-unit cd-unit--secs" id="cdUnitSecs">
+                        <div class="cd-unit-sheen" aria-hidden="true"></div>
+                        <div class="cd-num-window"><span class="cd-num" id="cdSecs">00</span></div>
+                        <span class="cd-cap">SEC</span>
+                    </div>
                 </div>
-                <span class="cd-sep">:</span>
-                <div class="cd-unit">
-                    <span class="cd-num" id="cdSecs">00</span>
-                    <span class="cd-cap">SEC</span>
+
+                <div class="cd-sub-badge hidden" id="cdFinalMinBadge">FINAL MINUTE</div>
+
+                <div class="countdown-fs-final hidden" id="cdFsFinal">10</div>
+
+                <div class="countdown-fs-celebration hidden" id="cdFsCelebration">
+                    <div class="celebration-crown-star" aria-hidden="true">✦</div>
+                    <div class="celebration-title" id="cdCelebrateTitle">இனிய புத்தாண்டு நல்வாழ்த்துக்கள்!</div>
+                    <div class="celebration-divider" aria-hidden="true">
+                        <span></span><b>✦</b><span></span>
+                    </div>
+                    <div class="celebration-sub" id="cdCelebrateSub">2027 • தூய யோவான் ஆலயம்</div>
                 </div>
             </div>
-            <div class="countdown-fs-final hidden" id="cdFsFinal">10</div>
-            <div class="countdown-fs-celebration hidden" id="cdFsCelebration">
-                <div class="celebration-title" id="cdCelebrateTitle">இனிய புத்தாண்டு நல்வாழ்த்துக்கள்!</div>
-                <div class="celebration-sub" id="cdCelebrateSub">2027 • தூய யோவான் ஆலயம்</div>
-            </div>
+
+            <!-- 2027 Promise Verse (Right Wing) -->
+            <aside class="cd-promise-card cd-promise-card--2027" id="cdPromise2027" aria-label="2027 Promise Verse">
+                <div class="cd-promise-sheen" aria-hidden="true"></div>
+                <div class="cd-promise-header">
+                    <span class="cd-promise-kicker">வாக்குத்தத்த வசனம்</span>
+                    <div class="cd-promise-year">2027</div>
+                </div>
+                <div class="cd-promise-divider" aria-hidden="true"><span></span><b>✦</b><span></span></div>
+                <p class="cd-promise-verse">நீங்கள் எல்லாவற்றிலும் எப்பொழுதும் சம்பூரணமுடையவர்களாயும், சகலவித நற்கிரியைகளிலும் பெருகுகிறவர்களாயுமிருக்கும்படியாக, தேவன் உங்களிடத்தில் சகலவித கிருபையையும் பெருகச்செய்ய வல்லவராயிருக்கிறார்.</p>
+                <div class="cd-promise-ref">2 கொரிந்தியர் 9:8</div>
+            </aside>
         </div>
     </div>
 
@@ -86,6 +176,6 @@
     <script src="https://www.gstatic.com/firebasejs/12.12.1/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/12.12.1/firebase-database-compat.js"></script>
     
-    <script src="projector.js?v=3"></script>
+    <script src="projector.js?v=5"></script>
 </body>
 </html>
